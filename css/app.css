@@ -2783,3 +2783,8 @@ html.lite .feed-banner.shiny-legend, html.lite #pvp-chip .pc-ic { animation: non
 .free-meter .tiny { flex-basis: 100%; }
 .cost-tag { display: inline-block; font-size: 10px; font-weight: 800; padding: 0 5px; border-radius: 6px; background: #1f4a2a; color: #c9ffd9; }
 .cost-tag.over { background: #5a1d1d; color: #ffd0d0; }
+/* 🎞️ v72b: GIF no tamanho original — nunca amplia (só diminui se não couber), apoiado no chão.
+   Quando o GIF falta e vira PNG, o seletor deixa de valer e volta o tamanho de sempre. */
+.mon-sprite[src*=".gif"] { object-fit: scale-down; object-position: 50% 100%; image-rendering: auto; }
+.hm-pal img[src*=".gif"] { width: auto; max-width: clamp(48px, 9vw, 90px); max-height: 120px; }
+.pk-art img[src*=".gif"] { image-rendering: auto; }
