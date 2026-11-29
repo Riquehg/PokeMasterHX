@@ -10,6 +10,7 @@ import { against, bestAttack, effectivenessLabel, TYPE_LABELS } from './types.js
 import { monMoves, moveIdsOf, STAB, defaultMoveIds, MAX_FORMS } from '../data/moves.js';
 import { companionBonus, progressMission, companionLevel } from './missions.js';
 import { getCompanion, assistChance, assistMax } from '../data/companions.js';
+import { freeOn, FREE_REWARD, FREE_UNDERDOG } from './free.js';
 import { teamsOn, nearAlly, ALLY_ASSIST_CHANCE, ALLY_ASSIST_PCT, duoPartner, DUO_TARGET, DUO_PCT, SQUADS } from './teams.js';
 import { weatherMult, weatherInflict, weatherChip, weatherOf } from './weather.js';
 import { conquestMult } from './modeBonus.js';
@@ -41,7 +42,7 @@ export const WILD_FLEE_AFTER_FAIL = { 1: 0.1, 2: 0.15, 3: 0.2, 4: 0.3, 5: 0.65 }
 export const LEGEND_CAPTURE = { target: 14, mythical: 1, ballMax: 2, bonusMax: 5, minHpRatio: 0.5 };
 
 /** Contas da captura (mesmas no motor, na interface e na CPU). */
-export function captureMath(wild, mine, ballId, status) {
+export function captureMath(wild, mine, ballId, status, extra = 0) { // extra: 💪 v71 ajuda do Sem Restrição
   const sp = getSpecies(wild.sp);
   const max = maxHpOf(wild);
   const hpBonus = wild.hp <= max * 0.25 ? 2 : wild.hp <= max * 0.5 ? 1 : 0;
@@ -57,7 +58,7 @@ export function captureMath(wild, mine, ballId, status) {
   const lvlBonus = mine && mine.lvl >= wild.lvl + 5 ? 1 : 0;
   const stBonus = status ? (status.id === 'sleep' || status.id === 'freeze' ? 2 : 1) : 0; // condição ajuda a capturar (como nos jogos)
   const target = CAPTURE_TARGET[sp.tier] + (wild.shiny ? 1 : 0);
-  return { legendary: false, blocked: false, dice: 1, bonus: bBonus + hpBonus + lvlBonus + stBonus, target, ball: bBonus, hpBonus, stBonus, lvlBonus };
+  return { legendary: false, blocked: false, dice: 1, bonus: bBonus + hpBonus + lvlBonus + stBonus + extra, target, ball: bBonus, hpBonus, stBonus, lvlBonus, help: extra };
 }
 
 /** Chance (0..1) de capturar com essas contas. */
@@ -113,7 +114,7 @@ export function startBattle(state, cfg) {
     sides.push({ kind: 'wild', team: [cfg.foe.mon], active: 0, boost: {}, stage: {}, seen: [] });
   } else if (cfg.foe.kind === 'npc') {
     sides.push({ kind: 'npc', name: cfg.foe.name, title: cfg.foe.title || '', sprite: cfg.foe.sprite || null,
-      team: cfg.foe.team, active: 0, boost: {}, stage: {}, seen: [], prize: cfg.foe.prize || 0 });
+      team: cfg.foe.team, active: 0, boost: {}, stage: {}, seen: [], prize: cfg.foe.prize || 0, ...(cfg.foe.canMega ? { canMega: true } : {}) });
   } else {
     const q = getPlayer(state, cfg.foe.pid);
     const qi = usableIndex(q);
@@ -607,7 +608,7 @@ function tryCapture(state, rng, si, ballId) {
 
   const mine = sideActive(state, side);
   const st = statusOf(b, 1 - si, wild);
-  const m = captureMath(wild, mine, ballId, st);
+  const m = captureMath(wild, mine, ballId, st, freeOn(state) && player.underdog ? FREE_UNDERDOG.capture : 0);
   if (m.blocked) { // ⚡ lendário forte demais: repele a bola
     fx(state, { k: 'capture', pid: player.id, roll: 1, total: 0, target: m.target, ok: false, ball: ballId, sp: wild.sp, shiny: !!wild.shiny, shakes: 0, repelled: true });
     log(state, `⚡ ${speciesName(wild.sp)} repeliu a ${ball.name}! Lendários só podem ser capturados com o HP abaixo de 50%.`, 'bad');
@@ -856,7 +857,7 @@ function awardKO(state, winnerSi, loserSi) {
     const share = m.uid === active.uid ? 1 : winSide.seen.includes(m.uid) ? 0.6 : 0.4;
     // Escala estilo Gen 5: vencer Pokémon bem mais fracos rende pouco XP (evita "farm")
     const scale = Math.min(1.5, ((2 * foe.lvl + 10) / (foe.lvl + m.lvl + 10)) ** 2);
-    msgs.push(...gainXp(m, xp * share * scale));
+    msgs.push(...gainXp(m, xp * share * scale * (freeOn(state) ? FREE_REWARD : 1))); // 🔓 v71: 70% no Sem Restrição
   });
   log(state, `⭐ ${speciesName(active.sp)} ganhou ${Math.round(xp)} XP (o resto da equipe também aprendeu um pouco).`);
   msgs.forEach(m => log(state, m, 'good'));
@@ -1061,6 +1062,19 @@ function endGmax(state, si, mon, why = 'acabou') {
   log(state, `🔴 O Gigantamax de ${speciesName(mon.sp)} ${why} — voltou ao tamanho normal.`);
   fx(state, { k: 'gmax_end', side: si, uid: mon.uid, to: mon.sp, hpAfter: mon.hp, maxHp: maxHpOf(mon) });
 }
+function npcMega(state, si) {
+  const side = state.battle.sides[si];
+  const me = side.team[side.active];
+  const m = me && me.hp > 0 ? megaFor(me) : null;
+  if (!m) return;
+  megaEvolveMon(me, m.sp);
+  side.megaUsed = true;
+  const other = state.battle.sides[1 - si];
+  if (other?.kind === 'player') markMega(getPlayer(state, other.pid), me.sp, !!me.shiny);
+  log(state, `💎 ${side.title ? side.title + ' ' : ''}${side.name}: o ${speciesName(m.base)} Mega Evoluiu em ${speciesName(me.sp)}!`, 'shiny');
+  fx(state, { k: 'mega', side: si, uid: me.uid, from: m.base, to: me.sp, hpAfter: me.hp, maxHp: maxHpOf(me) });
+}
+
 function doMega(state, si) {
   const b = state.battle;
   const side = b.sides[si];
@@ -1083,6 +1097,7 @@ function resolveRound(state, rng, choices) {
   // CPU com Bracelete Mega evolui assim que puder
   for (let si = 0; si < 2; si++) {
     const sd = b.sides[si];
+    if (sd.kind === 'npc' && sd.canMega && !sd.megaUsed) npcMega(state, si); // 🔓 v71: Elite/Campeão do Sem Restrição
     if (sd.kind === 'player' && getPlayer(state, sd.pid)?.isBot && !megaBlock(state, si)) doMega(state, si);
     else if (sd.kind === 'player' && getPlayer(state, sd.pid)?.isBot && !gmaxBlock(state, si)) doGmax(state, si); // 🔴 CPU com Pulseira
   }

@@ -295,7 +295,7 @@ export function rollWild(rng, tier, opts = {}) {
   const isDaily = !!(daily && daily.tier === tier && rng.chance(0.25));
   if (isDaily) speciesId = daily.id;
 
-  const [lo, hi] = WILD_LEVELS[tier];
+  const [lo, hi] = opts.levelRange || WILD_LEVELS[tier]; // 🔓 v71: Sem Restrição escala pela força da sala
   const level = rng.int(lo, hi);
   let shinyRate = BASE_SHINY_RATE * (opts.shinyCharm ? 3 : 1) * (opts.shinyMult || 1); // 🍰 Bolo Brilhante
   if (isDaily) shinyRate = Math.max(shinyRate, DAILY_SHINY_RATE * (opts.shinyCharm ? 3 : 1));

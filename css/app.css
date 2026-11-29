@@ -2772,3 +2772,14 @@ html.lite .feed-banner.shiny-legend, html.lite #pvp-chip .pc-ic { animation: non
 /* peão com a cor do time */
 .token.sq .pin { box-shadow: 0 0 0 3px var(--pc), 0 0 12px var(--pc); }
 .token .tk-sq { position: absolute; left: -6px; top: -6px; font-size: 13px; z-index: 3; filter: drop-shadow(0 1px 2px #000); }
+.mv-card.mv-locked { opacity: .55; filter: grayscale(.5); cursor: default; }
+.mv-card.mv-locked .mv-meta { font-weight: 800; color: #ffd0f0; }
+@media (max-width: 620px) { .mv-side.right .mv-card.mv-locked .mv-meta { display: block; font-size: 8px !important; line-height: 1.1; } }
+/* 🔓 v71: Sem Restrição */
+.free-meter { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 4px 0 6px; padding: 6px 10px; border-radius: 10px; background: #1b2a1a; border: 1px solid #3fcf6e66; }
+.free-meter .fm-bar { flex: 1; min-width: 120px; height: 8px; border-radius: 4px; background: #0008; overflow: hidden; }
+.free-meter .fm-bar i { display: block; height: 100%; background: linear-gradient(90deg, #3fcf6e, #f4c25b); }
+.free-meter.over { background: #2a1414; border-color: #e5484d; } .free-meter.over .fm-bar i { background: #e5484d; }
+.free-meter .tiny { flex-basis: 100%; }
+.cost-tag { display: inline-block; font-size: 10px; font-weight: 800; padding: 0 5px; border-radius: 6px; background: #1f4a2a; color: #c9ffd9; }
+.cost-tag.over { background: #5a1d1d; color: #ffd0d0; }
