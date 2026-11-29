@@ -58,3 +58,14 @@ test('🤝 v70: batalha em dupla — aliado na mesma casa entra no Ginásio e at
   startBattle(s2, { kind: 'gym', pid: 'a', ref: 'boulder', foe: { kind: 'npc', name: 'Brock', team: [createMon(createRng(3), 'onix', 40)], prize: 100 } });
   assert.ok(!s2.battle.partner);
 });
+
+test('🔴 v70b: Gigantamax ganha o golpe G-Max oficial como golpe especial', async () => {
+  await import('../shared/data/gmax.js');
+  const { monMoves, gmaxMoveFor } = await import('../shared/data/moves.js');
+  const { GMAX_BASES } = await import('../shared/data/gmax.js');
+  for (const b of GMAX_BASES) assert.ok(gmaxMoveFor(b), b);
+  const mv = monMoves({ sp: 'gmax_charizard', lvl: 30, uid: 'x', moves: ['fire_q', 'm_flare_blitz', 'flying_s'] });
+  assert.equal(mv.length, 4);
+  assert.equal(mv[3].name, 'G-Max Wildfire'); assert.ok(mv[3].gmax && mv[3].mega);
+  assert.equal(monMoves({ sp: 'charizard', lvl: 30, uid: 'x', moves: ['fire_q', 'm_flare_blitz', 'flying_s'] }).length, 3);
+});

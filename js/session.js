@@ -95,8 +95,18 @@ export class OnlineSession extends Emitter {
     // quando o aviso em tempo real está funcionando, a reserva cai para a cada 9 s
     this.rtOk = false; this.lastRefresh = 0;
     this.unwatch = watchMatch(match.id, () => { this.rtOk = true; this.refresh(); });
-    this.poll = setInterval(() => { if (!this.rtOk || Date.now() - this.lastRefresh > 9000) this.refresh(); }, 3000);
+    // 💸 v63: sem outro humano na partida (só você + CPUs), nada muda sem você jogar → não precisa consultar;
+    // aba escondida não consulta; com o aviso em tempo real funcionando, a reserva é a cada 20 s
+    this.poll = setInterval(() => {
+      if (document.hidden || this.soloVsCpu()) return;
+      if (!this.rtOk ? Date.now() - this.lastRefresh > 3500 : Date.now() - this.lastRefresh > 20000) this.refresh();
+    }, 3000);
     document.addEventListener('visibilitychange', this._vis = () => { if (!document.hidden) this.refresh(); });
+  }
+
+  soloVsCpu() {
+    const ps = this.state?.players || [];
+    return this.match?.status === 'playing' && ps.length > 0 && ps.every(p => p.id === this.me || p.isBot || String(p.id).startsWith('cpu_') || p.left);
   }
 
   viewerId() { return this.me; }

@@ -39,6 +39,15 @@ async function pingMatch(matchId, version) {
 }
 const MATCH_COLS = 'id, code, name, host_id, status, is_public, has_pin, options, lobby, state, chat, version, created_at, updated_at';
 
+// 💸 v63: cache na memória da função da Vercel (enquanto ela fica "quente", minutos). Antes de usar a cópia,
+// pergunta ao banco só a versão (poucos bytes): se for a mesma, não baixa de novo o estado/perfil inteiro.
+// Correção garantida pela versão: partidas mudam `version`; perfis mudam `rev` (ouro/diamantes vêm sempre frescos).
+const CACHE_MAX = 300;
+const matchCache = new Map(), profCache = new Map(), tokenCache = new Map();
+// cópias independentes: quem recebe pode mexer no objeto sem estragar a cópia guardada
+const cacheSet = (m, k, v) => { m.delete(k); m.set(k, m === tokenCache ? v : structuredClone(v)); if (m.size > CACHE_MAX) m.delete(m.keys().next().value); };
+const sameTime = (a, b) => !!a && !!b && Date.parse(a) === Date.parse(b);
+
 export const supabaseDb = {
   // ---- 🔐 contas (só o admin usa; nunca dá para ver a senha)
   async authInfo(id) {
@@ -76,19 +85,35 @@ export const supabaseDb = {
   },
 
   async verifyToken(token) {
+    // 💸 v63: o mesmo login já conferido nesta função fica lembrado por até 10 min (e nunca depois de expirar),
+    // em vez de perguntar ao Supabase Auth a cada clique/consulta
+    const hit = tokenCache.get(token);
+    if (hit && hit.until > Date.now()) return hit.user;
     const { data, error } = await admin().auth.getUser(token);
-    if (error || !data?.user) return null;
+    if (error || !data?.user) { tokenCache.delete(token); return null; }
     const u = data.user;
-    return { id: u.id, email: u.email, name: u.user_metadata?.trainer_name || null };
+    const user = { id: u.id, email: u.email, name: u.user_metadata?.trainer_name || null };
+    let exp = 0;
+    try { exp = JSON.parse(Buffer.from(String(token).split('.')[1], 'base64url').toString()).exp * 1000 || 0; } catch { /* sem exp */ }
+    cacheSet(tokenCache, token, { user, until: Math.min(Date.now() + 10 * 60000, exp ? exp - 30000 : Date.now() + 60000) });
+    return user;
   },
 
   async getProfile(id) {
-    return check(await admin().from('profiles').select('*').eq('id', id).maybeSingle());
+    const c = !noRevColumn && profCache.get(id);
+    if (c) {
+      const f = check(await admin().from('profiles').select('rev, gold, diamonds, last_seen, updated_at').eq('id', id).maybeSingle());
+      if (!f) { profCache.delete(id); return null; }
+      if ((f.rev || 0) === (c.rev || 0)) { const row = { ...c, ...f }; cacheSet(profCache, id, row); return structuredClone(row); }
+    }
+    const row = check(await admin().from('profiles').select('*').eq('id', id).maybeSingle());
+    if (row) cacheSet(profCache, id, row); else profCache.delete(id);
+    return row;
   },
   async upsertProfile(id, patch) {
     const existing = await this.getProfile(id);
     const res = existing
-      ? await updateWithRevFallback(id, { ...patch, updated_at: new Date().toISOString() }, (existing.rev || 0) + 1)
+      ? await updateWithRevFallback(id, { ...patch, updated_at: new Date().toISOString() }, (existing.rev || 0) + 1, existing)
       : check(await admin().from('profiles').insert({ id, ...patch }).select('*').maybeSingle());
     if (!res) throw new Error('row-level security: o perfil não pôde ser gravado');
     return res;
@@ -102,8 +127,10 @@ export const supabaseDb = {
     const { data, error } = await admin().from('profiles').update(upd).eq('id', id).eq('rev', rev || 0).select(base ? 'id' : '*');
     if (error && isMissingRev(error)) { noRevColumn = true; return updateWithRevFallback(id, { ...patch, updated_at: new Date().toISOString() }, 0); }
     if (error) throw new Error(error.message);
-    if (!data?.[0]) return null;
-    return base ? { ...base, ...upd } : data[0];
+    if (!data?.[0]) { profCache.delete(id); return null; }
+    const row = base ? { ...base, ...upd } : data[0];
+    if (base) cacheSet(profCache, id, row); else profCache.delete(id);
+    return row;
   },
   /** Soma ouro e diamantes atomicamente (null se ficaria negativo). */
   async walletAdd(id, dDiamonds, dGold) {
@@ -170,7 +197,15 @@ export const supabaseDb = {
   },
   async getMatch(id) {
     if (!id) return null;
-    return check(await admin().from('matches').select(MATCH_COLS).eq('id', id).maybeSingle());
+    const c = matchCache.get(id);
+    if (c) {
+      const f = check(await admin().from('matches').select('version, status, updated_at').eq('id', id).maybeSingle());
+      if (!f) { matchCache.delete(id); return null; }
+      if (f.version === c.version && sameTime(f.updated_at, c.updated_at)) return structuredClone({ ...c, status: f.status });
+    }
+    const row = check(await admin().from('matches').select(MATCH_COLS).eq('id', id).maybeSingle());
+    if (row && row.status !== 'finished' && row.status !== 'abandoned') cacheSet(matchCache, id, row); else matchCache.delete(id);
+    return row;
   },
   async getMatchByCode(code) {
     return check(await admin().from('matches').select(MATCH_COLS).eq('code', code).in('status', ['lobby', 'playing']).maybeSingle());
@@ -191,9 +226,15 @@ export const supabaseDb = {
   },
   /** Atualização otimista: só grava se a versão ainda for a esperada. */
   async updateMatch(id, expectedVersion, patch) {
-    const data = check(await admin().from('matches').update({ ...patch, updated_at: new Date().toISOString() })
-      .eq('id', id).eq('version', expectedVersion).select('id'));
-    if (data.length > 0) await pingMatch(id, patch.version ?? expectedVersion + 1);
+    const upd = { ...patch, updated_at: new Date().toISOString() };
+    const data = check(await admin().from('matches').update(upd)
+      .eq('id', id).eq('version', expectedVersion).select('id, updated_at'));
+    const c = matchCache.get(id);
+    if (data.length > 0) {
+      if (c && c.version === expectedVersion && !['finished', 'abandoned'].includes(upd.status)) cacheSet(matchCache, id, { ...c, ...upd, updated_at: data[0].updated_at || upd.updated_at });
+      else matchCache.delete(id);
+      await pingMatch(id, patch.version ?? expectedVersion + 1);
+    } else matchCache.delete(id);
     return data.length > 0;
   },
 
@@ -301,10 +342,16 @@ export const supabaseDb = {
 // Se o banco ainda não tem a coluna "rev" (schema.sql antigo), grava sem ela em vez de quebrar.
 let noRevColumn = false;
 const isMissingRev = e => /'rev' column|column .*rev.* does not exist|profiles\.rev/i.test(e?.message || '');
-async function updateWithRevFallback(id, patch, nextRev) {
+async function updateWithRevFallback(id, patch, nextRev, base = null) {
   if (!noRevColumn) {
-    const r = await admin().from('profiles').update({ ...patch, rev: nextRev }).eq('id', id).select('*').maybeSingle();
-    if (!r.error) return r.data;
+    // 💸 v63: com o perfil já em mãos, o banco devolve só o id (não o perfil inteiro de novo)
+    const r = await admin().from('profiles').update({ ...patch, rev: nextRev }).eq('id', id).select(base ? 'id' : '*').maybeSingle();
+    if (!r.error) {
+      if (!r.data) { profCache.delete(id); return null; }
+      const row = base ? { ...base, ...patch, rev: nextRev } : r.data;
+      cacheSet(profCache, id, row);
+      return row;
+    }
     if (!isMissingRev(r.error)) throw new Error(r.error.message);
     noRevColumn = true;
     console.warn('[db] coluna profiles.rev não existe — rode o supabase/schema.sql mais novo.');

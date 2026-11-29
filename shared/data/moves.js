@@ -81,6 +81,8 @@ export const ROLE_LABELS = { healer: 'Curandeiro', buffer: 'Fortalecedor', debuf
 
 // ---------------------------------------------------------------- registro de todos os golpes (id → golpe)
 export const MOVES = {};
+const GMAX_MOVE_OF = {};
+const GMAX_MOVE_POWER = 1.9; // 🔴 v70b: golpe G-Max (o Gigantamax já tem força ×1,2)
 for (const [type, [q, s, x]] of Object.entries(BY_TYPE)) {
   MOVES[`${type}_q`] = { id: `${type}_q`, name: q, kind: 'dmg', type, power: QUICK_POWER, miss: 0, desc: 'Rápido: nunca erra' };
   MOVES[`${type}_s`] = { id: `${type}_s`, name: s, kind: 'dmg', type, power: STRONG_POWER, miss: 1, risky: true, desc: 'Forte: erra no 🎲1' };
@@ -323,6 +325,32 @@ export function movesOf(speciesId) {
 }
 
 /** Golpes de um Pokémon específico (os 3 dele; na forma Mega, + o golpe da Mega). */
+// 🔴 v70b: golpe G-Max oficial de cada forma Gigantamax (aparece como golpe especial enquanto dura o Gigantamax)
+const GMAX_MOVE_LIST = {
+  venusaur: ['G-Max Vine Lash', 'grass'], charizard: ['G-Max Wildfire', 'fire', { st: 'burn', stChance: 0.2 }], blastoise: ['G-Max Cannonade', 'water'],
+  butterfree: ['G-Max Befuddle', 'bug', { st: 'sleep', stChance: 0.25 }], pikachu: ['G-Max Volt Crash', 'electric', { st: 'paralysis', stChance: 0.3 }],
+  meowth: ['G-Max Gold Rush', 'normal'], machamp: ['G-Max Chi Strike', 'fighting', { highCrit: true }], gengar: ['G-Max Terror', 'ghost'],
+  kingler: ['G-Max Foam Burst', 'water'], lapras: ['G-Max Resonance', 'ice', { st: 'freeze', stChance: 0.1 }], eevee: ['G-Max Cuddle', 'normal'],
+  snorlax: ['G-Max Replenish', 'normal'], garbodor: ['G-Max Malodor', 'poison', { st: 'poison', stChance: 0.5 }], melmetal: ['G-Max Meltdown', 'steel'],
+  rillaboom: ['G-Max Drum Solo', 'grass'], cinderace: ['G-Max Fireball', 'fire'], inteleon: ['G-Max Hydrosnipe', 'water'],
+  corviknight: ['G-Max Wind Rage', 'flying'], orbeetle: ['G-Max Gravitas', 'psychic'], drednaw: ['G-Max Stonesurge', 'water'],
+  coalossal: ['G-Max Volcalith', 'rock', { st: 'burn', stChance: 0.1 }], flapple: ['G-Max Tartness', 'grass'], appletun: ['G-Max Sweetness', 'grass'],
+  sandaconda: ['G-Max Sandblast', 'ground'], toxtricity: ['G-Max Stun Shock', 'electric', { st: 'paralysis', stChance: 0.3 }],
+  toxtricity_low_key: ['G-Max Stun Shock', 'electric', { st: 'paralysis', stChance: 0.3 }], centiskorch: ['G-Max Centiferno', 'fire', { st: 'burn', stChance: 0.3 }],
+  hatterene: ['G-Max Smite', 'fairy'], grimmsnarl: ['G-Max Snooze', 'dark', { st: 'sleep', stChance: 0.25 }], alcremie: ['G-Max Finale', 'fairy'],
+  copperajah: ['G-Max Steelsurge', 'steel'], duraludon: ['G-Max Depletion', 'dragon'], urshifu: ['G-Max One Blow', 'dark'],
+  urshifu_rapid_strike: ['G-Max Rapid Flow', 'water']
+};
+const ST_TXT = { burn: 'queimar', sleep: 'fazer dormir', paralysis: 'paralisar', poison: 'envenenar', freeze: 'congelar' };
+for (const [base, [name, type, extra = {}]] of Object.entries(GMAX_MOVE_LIST)) {
+  const id = 'gx_' + name.slice(6).toLowerCase().replace(/[^a-z]+/g, '_');
+  MOVES[id] = { id, name, kind: 'dmg', type, power: GMAX_MOVE_POWER, miss: 0, tier: 'x', gmax: true, ...extra,
+    desc: `Golpe G-Max · nunca erra${extra.st ? ` · ${Math.round(extra.stChance * 100)}% de ${ST_TXT[extra.st]}` : ''}${extra.highCrit ? ' · crítico alto' : ''}` };
+  GMAX_MOVE_OF[base] = id;
+}
+/** Golpe G-Max da espécie base (ou da forma Gigantamax). */
+export const gmaxMoveFor = spId => { const sp = getSpecies(spId); return MOVES[GMAX_MOVE_OF[sp?.gmaxOf || spId]] || null; };
+
 export function monMoves(mon) {
   if (!mon) return [];
   if (mon.sp === 'ditto' && !mon.tf) return [MOVES.normal_q, MOVES.transform]; // Ditto sempre sabe se transformar
@@ -333,6 +361,7 @@ export function monMoves(mon) {
   const first = MOVES[ids[0]] && sp?.types.includes(MOVES[ids[0]].type) ? MOVES[ids[0]] : MOVES[`${t1}_q`] || MOVES[ids[0]];
   const list = [first, ...ids.slice(1).map(id => MOVES[id])].filter(Boolean);
   if (sp?.megaBase) { const mm = (megaMoveFor(mon.sp) || []).find(id => MOVES[id] && !list.some(m => m.id === id)); if (mm) list.push({ ...MOVES[mm], mega: true }); }
+  if (sp?.gmaxOf) { const gm = gmaxMoveFor(mon.sp); if (gm) list.push({ ...gm, mega: true, gmax: true }); } // 🔴 v70b: golpe G-Max
   return list;
 }
 

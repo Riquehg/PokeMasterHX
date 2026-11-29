@@ -189,7 +189,7 @@ export function startSocial(ctx) {
   st.started = true;
   draw();
   ping();
-  setInterval(ping, net.mode === 'dev' ? 4000 : 25000);
+  setInterval(() => { if (!document.hidden) ping(); }, net.mode === 'dev' ? 4000 : 60000); // 💸 v63: 60 s e só com a aba à vista
   if (net.mode === 'prod' && net.sb) {
     net.sb.channel('global-chat')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'global_chat' }, () => ping())
