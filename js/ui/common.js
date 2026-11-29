@@ -11,7 +11,7 @@ import { esc, hpClass } from './dom.js';
 import { canUse, badgesNeeded } from '../../shared/rules/helpers.js';
 import { natureLabel } from '../../shared/data/natures.js';
 import { teamsOn, squadOf, SQUADS } from '../../shared/rules/teams.js';
-import { monSprite, typeLabel, typeColor, avatarUrl, PLAYER_COLORS, itemUrl, moveIcon, typeIcon } from '../config.js';
+import { monSprite, monAnim, typeLabel, typeColor, avatarUrl, PLAYER_COLORS, itemUrl, moveIcon, typeIcon } from '../config.js';
 import { ITEMS } from '../../shared/data/items.js';
 import { MEGAS } from '../../shared/data/megas.js';
 import { ABILITIES, abilityOf } from '../../shared/data/battlegear.js';
@@ -82,7 +82,7 @@ export function moveFxChips(m) {
  * Card completo de status (estilo "card de coleção"): sprite, natureza, barras de HP/ATQ/DEF/VEL, potencial (IV), XP e os 2 golpes.
  * Funciona com Pokémon da partida e com entradas da Coleção.
  */
-export function statCard(mon, { owner = null, act = '', index = '', extra = '', lead = false, showHp = true } = {}) {
+export function statCard(mon, { owner = null, act = '', index = '', extra = '', lead = false, showHp = true, anim = false } = {}) { // anim: 🎞️ v72 GIF na arte grande
   const v = monView(mon);
   const sp = getSpecies(mon.sp);
   const max = maxStats(mon.sp, v.lvl);
@@ -117,7 +117,7 @@ export function statCard(mon, { owner = null, act = '', index = '', extra = '', 
   const cmp = `<div class="pk-cmp ${avgD >= 3 ? 'pos' : avgD <= -3 ? 'neg' : 'eq'}" title="Média dos 4 status comparada a um ${esc(sp.name)} normal no Nv.${v.lvl} (potencial médio, natureza neutra). O risquinho branco em cada barra é o normal.">📊 ${avgD >= 3 ? `${avgD}% acima do normal` : avgD <= -3 ? `${-avgD}% abaixo do normal` : 'Na média da espécie'} <span class="tiny muted">(┃ = normal)</span></div>`;
   return `<div class="${cls}" style="--tc:${typeColor(v.types[0])}" ${act ? `data-act="${act}" data-index="${index}" data-uid="${esc(mon.uid || '')}"` : ''}>
     ${v.shiny ? '<span class="pk-ribbon">★ Shiny +15%</span>' : ''}<span class="pk-tier t${sp.tier}">${TIER_TXT[sp.tier]}</span>${sp.mythical ? '<span class="pk-cat mythic" title="Mítico: não aparece solto, só em aparições raras, Raids e prêmios">🌟 Mítico</span>' : sp.ultra ? '<span class="pk-cat ultra">🌀 Ultra</span>' : ''}
-    <div class="pk-art"><img src="${monSprite(mon)}" alt="${esc(v.name)}" loading="lazy"></div>
+    <div class="pk-art"><img src="${anim ? monAnim(mon) : monSprite(mon)}" alt="${esc(v.name)}" loading="lazy"></div>
     <div class="pk-nature" title="${esc(natureLabel(mon.nature))}">❖ ${esc(mon.nature || 'Sem natureza')}</div>
     <div class="pk-name">${esc(v.name)}${genderHtml(genderOf(mon, getSpecies(mon.sp)))}${mon.gx ? '<span class="gx-chip" title="Fator Gigantamax">🔴</span>' : ''}${getSpecies(mon.sp)?.corrupt ? '<span class="cr-chip" title="Lendário corrompido (não existe shiny)">☠️</span>' : ''}${mon.nick ? `<span class="pk-sp">${esc(v.species)}</span>` : ''}</div>
     <div class="pk-lv">Nv. ${v.lvl}</div>

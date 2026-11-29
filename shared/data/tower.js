@@ -31,5 +31,6 @@ export const TOWER_SHOP = {
   plate: { pb: 25, qty: 1, plate: true },
   ultra_ball: { pb: 4, qty: 5 }, master_ball: { pb: 160, qty: 1 }, legend_charm: { pb: 140, qty: 1 },
   // 🔗🔴 v64b: chaves da conta (uma vez só; liberam Mega / Gigantamax em todas as partidas que permitirem)
-  mega_bracelet: { pb: 400, qty: 1, key: 'megaBracelet' }, dynamax_band: { pb: 350, qty: 1, key: 'dynamaxBand' }
+  mega_bracelet: { pb: 400, qty: 1, key: 'megaBracelet' }, dynamax_band: { pb: 350, qty: 1, key: 'dynamaxBand' },
+  raid_pass: { pb: 30, qty: 1 }, poke_doll: { pb: 6, qty: 2 } // 🎟️🧸 v72
 };

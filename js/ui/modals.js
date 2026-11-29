@@ -67,7 +67,7 @@ export function openPC(session, act) {
     return `<p class="tiny muted">Toque num Pokémon para ver o card completo. Para <b>trocar</b>: toque num da equipe e depois num do PC (ou o contrário).</p>
       <div class="pc-sec"><b>Equipe (${p.team.length}/6)</b>
         <div class="mini-row">${p.team.map((m, i) => miniMon(m, { act: 'pick-team', index: i, owner: p, sel: sel?.from === 'team' && sel.index === i, extraCls: i === 0 ? 'lead' : '' })).join('')}</div></div>
-      ${cur ? `<div class="pc-detail"><div class="pc-card">${statCard(cur, { owner: p, lead: sel.from === 'team' && sel.index === 0 })}</div>
+      ${cur ? `<div class="pc-detail"><div class="pc-card">${statCard(cur, { owner: p, lead: sel.from === 'team' && sel.index === 0, anim: true })}</div>
         <div class="pc-acts">${actions}<button class="btn sm" data-act="unsel">Fechar</button>
         ${sel.from === 'box' && p.team.length >= 6 ? '<div class="tiny muted">Equipe cheia: toque em quem vai sair da equipe para trocar.</div>' : sel.from === 'team' && p.box.length ? '<div class="tiny muted">Toque num do PC para trocar com ele.</div>' : ''}</div></div>` : ''}
       <div class="pc-sec"><div class="spread"><b>💻 PC (${p.box.length})</b>
@@ -112,7 +112,7 @@ export function openPlaceCaught(session, act, uid) {
     const mon = inTeam >= 0 ? p.team[inTeam] : p.box[inBox];
     if (!mon) return null;
     const full = p.team.length >= 6;
-    return `<div class="pl-new">${statCard(mon, { owner: p })}</div>
+    return `<div class="pl-new">${statCard(mon, { owner: p, anim: true })}</div>
       ${inTeam >= 0
         ? `<p class="small center">Ele entrou na <b>equipe</b>.</p>
            <div class="row wrap" style="justify-content:center;gap:6px"><button class="btn primary" data-act="pl-keep">✅ Fica na equipe</button><button class="btn" data-act="pl-box" ${p.team.length <= 1 ? 'disabled' : ''}>💻 Mandar para o PC</button><button class="btn red" data-act="pl-rel" ${p.team.length <= 1 ? 'disabled' : ''}>🕊️ Soltar (+${20 * mon.lvl} 🪙)</button></div>`
@@ -339,7 +339,7 @@ export function openMon(session, act, index) {
   const evo = evoSummary(sp.id) || 'não evolui';
   const myTurn = session.state.players[session.state.current].id === p.id && !session.state.battle;
   const html = `<div class="mon-detail">
-      ${statCard(mon, { owner: p, lead: index === 0 })}
+      ${statCard(mon, { owner: p, lead: index === 0, anim: true })}
       <div class="col grow small">
         <div>${typeChips(v.types)} <span class="chip">#${String(sp.dex).padStart(3, '0')}</span>${mon.aura ? ` <span class="chip gold">aura ${esc(mon.aura)}</span>` : ''}</div>
         <div>Natureza: <b>${esc(natureLabel(mon.nature))}</b></div>
@@ -439,8 +439,11 @@ export function openHelp() {
       <p><b>🧬 Doce Genético:</b> feito na 🍳 Cozinha (12 h) ou na 🔨 Oficina da Fazenda (Artesão), ou achado em eventos raros. Na ficha do Pokémon da Coleção (botão 🎒/✨) dá para dar o Doce: os IVs (HP, ATQ, DEF, VEL) são sorteados de novo — cada um tenta 2 vezes e fica o melhor, mas pode cair. Na mesma ficha: TM, itens de evolução, Megapedra, itens de batalha e Sopa Max.</p>
       <p><b>⏱️ Duração:</b> Treino e Online sempre terminam (30, 40, 45 ou 60 turnos). O "até o Campeão" ficou só no Offline, que não salva na conta.</p>
       <p><b>🌟 Míticos:</b> Mew, Celebi, Jirachi, Darkrai, Arceus e outros têm categoria própria. Não aparecem soltos como os lendários: só numa aparição mítica rara nas casas Amarelas (4%), em Raids e como prêmio (campeão da Série A). Nunca saem de ovos. 🌀 Ultracriaturas também ganharam rótulo.</p>
+      <p><b>🎟️ Passe de Raid (v72):</b> cada 🐉 Raid em Grupo (pelo menu) gasta 1 passe de cada treinador. Todo dia (meia-noite de Brasília) você ganha 1 passe grátis. Para mais Raids no mesmo dia, compre o item Passe de Raid na tela da Raid (🪙 3.000 da conta, até 3 por dia) ou troque 30 PB na 🗼 Torre. As Raids que aparecem no tabuleiro não gastam passe.</p>
+      <p><b>🧸 Poké Doll (v72):</b> se um evento for roubar um item seu (ex.: Meowth Ladrão), o ladrão leva o Poké Doll no lugar — ele é gasto. Vende nas lojas das cidades e na Torre (2 por 6 PB); o que sobrar vai para a Mochila e dá para levar até 3 para a partida.</p>
+      <p><b>🔓 Sem Restrição (v71):</b> no Treino (📦 Levar time da Coleção) ou numa sala do modo Coleção, ligue "Sem Restrição" e escolha o orçamento (100, 150 ou 250). Todos os seus Pokémon obedecem desde o início, mas o time precisa caber no orçamento: cada um custa pela raridade + nível/5 (comum 4 · incomum 8 · raro 14 · muito raro 24 · lendário 70 · mítico 75; +6 se segura Megapedra, +4 com Fator Gigantamax). O mapa acompanha a força da sala: selvagens e treinadores sobem de nível, Líderes vêm com 4 a 6 Pokémon e Elite/Campeão com 6 e uma Mega. Quem tem o time mais fraco ganha 💪 +1 no dado de captura e +20% de ouro nas vitórias. XP e ouro da conta valem 70%, mas cada Líder (+3), membro da Elite (+5) e o Campeão (+15) dão PB da 🗼 Torre.</p>
       <p><b>🤝 Modo equipe (v70):</b> 🎖️ a insígnia que um conquista vale para o time todo (no placar conta uma vez). 🤝 <b>Batalha em dupla:</b> se o aliado estiver <b>na mesma casa</b> quando você enfrenta Ginásio, Elite, Campeão, Raid ou um lendário, o Pokémon da frente dele luta ao seu lado e ataca toda rodada (às vezes o inimigo acerta ele; ele não derruba o selvagem que você quer capturar). 🛡️ Aliado a 1 casa pode entrar 1× na batalha. 💗 <b>Pulso de Cura</b> (Chansey, Blissey, Audino, Clefable, Togekiss, Comfey, Hatterene…, Nv.12+): antes de rolar, cura 50% da equipe dos aliados a até 3 casas (recarga 6 turnos). No placar dos times aparece a quantas casas está cada aliado.</p>
-      <p><b>🎨 Batalha (v70):</b> toque num Pokémon do banco (embaixo dos golpes) para trocar. 💎 Mega / 🔴 Gigantamax ficam à esquerda dos golpes e o golpe especial da Mega à direita.</p>
+      <p><b>🎨 Batalha (v70):</b> toque num Pokémon do banco (embaixo dos golpes) para trocar. 💎 Mega / 🔴 Gigantamax ficam à esquerda dos golpes; à direita fica o golpe novo que a forma libera (o da Mega ou o golpe G-Max) — antes de evoluir ele aparece bloqueado 🔒. Como é 1 Mega OU 1 Gigantamax por batalha, um espaço basta.</p>
       <p><b>⚔️ Duelo PVP (v69):</b> no menu, ⚔️ Duelo PVP → "📣 Chamar todos para um duelo". Todo mundo online recebe um aviso no canto da tela por 3 minutos; o primeiro que tocar em ⚔️ Aceitar duela com você. O time é escolhido sozinho (o que você salvou em ✏️ Escolher o time, ou os 6 mais fortes, Nv. máx 50). Você pode continuar jogando enquanto espera. Vale Elo. Ao terminar, cada um volta para onde estava. Não dá para aceitar no meio da sua vez numa partida (jogue primeiro) nem durante uma partida offline. Sua partida do tabuleiro continua correndo enquanto você duela.</p>
       <p><b>📦 Limites (v68):</b> cada item da Mochila da conta e cada recurso/produto da 🌾 Fazenda guarda até 999 (antes 99). Recurso que passa do limite na Fazenda se perde — colete antes.</p>
       <p><b>💎🔴 Mega/Gigantamax por modo (v67):</b> 📦 Coleção (Treino/Online), 🏟️ Copa e ⚔️ Duelo — o criador da sala escolhe "Mega e Gigantamax liberados"; ⚔️ Torneio — escolha "Com Mega e Gigantamax" antes de procurar (só encontra quem escolheu igual); 🗼 Torre — sempre; ⚽ Liga das Séries — Séries A e B. Precisa do 🔗 Bracelete + Megapedra segurada (Mega) ou da 🔴 Pulseira + Pokémon com o Fator (Gigantamax); 1 dos dois por batalha.</p>

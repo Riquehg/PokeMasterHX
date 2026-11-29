@@ -118,18 +118,23 @@ export function pickEvoItem(rng, useful = []) {
   return rng.weighted(Object.entries(EVO_ITEMS).map(([id, [, g]]) => [id, w[g] * (useful.includes(id) ? 4 : 1)]));
 }
 
+// 🧸 v72: Poké Doll — distrai quem tenta roubar um item (gasto no lugar). Vende nas cidades e fica na Mochila.
+ITEMS.poke_doll = { name: 'Poké Doll', kind: 'doll', price: 400, minTier: 1, image: 'poke_doll.png', emoji: '🧸', desc: 'Passivo: se um evento for roubar um item seu (ex.: Meowth ladrão), o ladrão leva o Poké Doll no lugar. É gasto. O que sobrar vai para a Mochila da conta.' };
+// 🎟️ v72: Passe de Raid — 1 Raid em Grupo extra no dia (além do passe grátis diário). Só na Mochila da conta.
+ITEMS.raid_pass = { name: 'Passe de Raid', kind: 'pass', price: 0, minTier: 0, image: 'raid_pass.png', emoji: '🎟️', desc: 'Entrada para mais uma 🐉 Raid em Grupo no dia (todo dia vem 1 passe grátis). Compre com ouro na tela da Raid ou com PB na 🗼 Torre. Raids do tabuleiro não gastam passe.' };
 ITEMS.gene_candy = { name: 'Doce Genético', kind: 'gene', price: 0, minTier: 0, emoji: '🧬', desc: 'Dê a um Pokémon da Coleção: sorteia de novo o potencial (IVs de HP, ATQ, DEF e VEL — cada um tenta 2 vezes e fica o melhor). Feito na 🍳 Cozinha (Construções da Fazenda) ou na 🔨 Oficina (Artesão), ou achado em eventos raros.' };
 export const GENE_ROLLS = 2; // cada IV: melhor de 2 sorteios (0–31) — pode subir ou cair
-export const KEEP_KINDS = ['ball', 'charm', 'tm', 'megastone', 'fragment', 'gear', 'meal', 'stone', 'ingredient', 'soup', 'gene', 'candy']; // 🍬 v66: Rare Candy vai para a Mochila
+export const KEEP_KINDS = ['ball', 'charm', 'tm', 'megastone', 'fragment', 'gear', 'meal', 'stone', 'ingredient', 'soup', 'gene', 'candy', 'doll', 'pass']; // 🍬 v66: Rare Candy vai para a Mochila
 export const isKeepable = id => !!ITEMS[id] && KEEP_KINDS.includes(ITEMS[id].kind);
 export const BAG_MAX_PER_ITEM = 999; // v68: era 99
 /** Quanto de cada item dá para levar para uma partida (modo Coleção). */
 export function bringLimit(id) {
   const it = ITEMS[id];
-  if (!it || !isKeepable(id) || ['megastone', 'fragment', 'gear', 'ingredient', 'soup', 'candy'].includes(it.kind)) return 0; // 🍬 Doce Raro é para a Coleção, não entra na partida
+  if (!it || !isKeepable(id) || ['megastone', 'fragment', 'gear', 'ingredient', 'soup', 'candy', 'pass'].includes(it.kind)) return 0; // 🍬 Doce Raro é para a Coleção, não entra na partida
   if (id === 'master_ball') return 1;
   if (it.kind === 'charm') return 1;
   if (it.kind === 'meal') return 1;
+  if (it.kind === 'doll') return 3; // 🧸 v72
   if (it.kind === 'tm') return 3;
   if (it.kind === 'stone') return 3;  // ✨ itens de evolução (v54)
   return 10; // Pokébolas

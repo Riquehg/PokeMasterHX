@@ -1,6 +1,6 @@
 import { setOwnedDex } from './owned.js';
 // Comunicação com o backend: autenticação (Supabase Auth ou login de dev), chamadas /api e tempo real.
-import { setSpritesUrl } from './config.js';
+import { setSpritesUrl, setGifsUrl } from './config.js';
 
 const SUPABASE_ESM = 'https://esm.sh/@supabase/supabase-js@2.45.4';
 
@@ -22,6 +22,7 @@ export async function initNet() {
     return net;
   }
   if (net.config.storageUrl) setSpritesUrl(net.config.storageUrl);
+  if (net.config.gifsUrl) setGifsUrl(net.config.gifsUrl); // 🎞️ v72
   if (net.config.dev) {
     net.mode = 'dev';
     net.devToken = localStorage.getItem('pmhx_dev_token');

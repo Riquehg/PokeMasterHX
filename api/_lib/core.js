@@ -24,6 +24,7 @@ import { levelEvoTarget, variantAfter, itemEvoTarget } from '../../shared/data/e
 import { GMAX } from '../../shared/data/gmax.js';
 import { defIvOf, MAX_LEVEL } from '../../shared/rules/monsters.js';
 import { isWinner } from '../../shared/rules/teams.js';
+import { FREE_BUDGETS, teamCost, freeBotTeam, FREE_REWARD, FREE_PB } from '../../shared/rules/free.js';
 import { GUILD_POINTS, addGuildPts } from '../../shared/data/guilds.js';
 import { TITLE_BY_ID, unlockedTitles } from '../../shared/data/titles.js';
 import { bondLevel, bondGain, BOND_MAX, COMPANIONS } from '../../shared/data/companions.js';
@@ -122,9 +123,52 @@ export function accountGoldReward(state, p) {
   const earned = Math.max(0, p.gold - (p.broughtGold || 0));
   // 🪙 v66: 1/4 do ouro que sobrou na partida vai para a conta (antes 1/10, até 1.200)
   const base = Math.floor(earned * GOLD_KEEP_RATE) + 40 * (p.badges?.length || 0) + (isWinner(state, p) ? 150 : 0) + (p.champion ? 250 : 0);
-  return Math.min(GOLD_REWARD_MAX, base);
+  return Math.round(Math.min(GOLD_REWARD_MAX, base) * (state.options?.free ? FREE_REWARD : 1)); // 🔓 v71: 70% no Sem Restrição
 }
 export const GOLD_KEEP_RATE = 0.25;
+
+// ---------------------------------------------------------------- 🎟️ v72: Passe de Raid (Raid em Grupo do menu)
+// Todo dia (horário de Brasília) 1 passe grátis. Mais Raids no dia gastam o item Passe de Raid (Mochila),
+// comprado com ouro (até RAID_PASS_BUY_DAY por dia) ou com PB na Torre. Raids do tabuleiro não gastam passe.
+export const RAID_PASS_GOLD = 3000;
+export const RAID_PASS_BUY_DAY = 3;
+export const brDay = (now = Date.now()) => new Date(now - 3 * 3600e3).toISOString().slice(0, 10);
+/** Situação do passe: { free (grátis de hoje ainda livre), extra (itens na Mochila), bought (comprados hoje com ouro) }. */
+export function raidPassInfo(stats, now = Date.now()) {
+  const rp = stats?.raidPass || {};
+  const today = rp.day === brDay(now);
+  return { free: !today || !rp.used, extra: stats?.bag?.raid_pass || 0, bought: today ? rp.bought || 0 : 0, gold: RAID_PASS_GOLD, maxBuy: RAID_PASS_BUY_DAY };
+}
+async function useRaidPasses(db, humans) {
+  // confere todos antes de gastar de alguém
+  for (const e of humans) {
+    const prof = await db.getProfile(e.id);
+    const info = raidPassInfo(prof?.stats);
+    if (!info.free && !info.extra) bad(`🎟️ ${e.name} já usou o passe grátis de hoje e não tem Passe de Raid. Compre um na tela da Raid (🪙 ${RAID_PASS_GOLD}) ou na 🗼 Torre, ou volte amanhã.`);
+  }
+  for (const e of humans) {
+    await mutateProfile(db, e.id, cur => {
+      const st = { ...(cur.stats || {}) };
+      const info = raidPassInfo(st);
+      const day = brDay();
+      if (info.free) st.raidPass = { ...(st.raidPass?.day === day ? st.raidPass : {}), day, used: true };
+      else {
+        const bag = { ...(st.bag || {}) };
+        if (!(bag.raid_pass > 0)) bad(`🎟️ ${e.name} ficou sem Passe de Raid.`);
+        bag.raid_pass -= 1; if (bag.raid_pass <= 0) delete bag.raid_pass;
+        st.bag = bag;
+      }
+      return { stats: st };
+    });
+  }
+}
+/** 🔓 v71: confere o orçamento do Sem Restrição (com o limite de nível da sala aplicado). */
+export function checkFreeBudget(options, mons) {
+  if (!options?.free) return;
+  const capped = mons.map(v => ({ ...v, lvl: options.levelCap ? Math.min(options.levelCap, v.lvl) : v.lvl }));
+  const c = teamCost(capped);
+  if (c > options.free) bad(`🔓 Esse time custa ${c} pontos e o orçamento da sala é ${options.free}. Troque algum Pokémon por um mais comum ou de nível menor.`);
+}
 export const GOLD_REWARD_MAX = 4000;
 
 /** Devolve o que sobrou do ouro trazido da conta (até o valor trazido). */
@@ -291,6 +335,25 @@ export async function profileOp(db, user, body) {
       return { vault, stats: { ...(prof.stats || {}), bag } };
     });
     return { profile: await withCosmetic(db, prof) };
+  }
+  if (body.op === 'raid_pass_buy') { // 🎟️ v72: comprar Passe de Raid com ouro da conta
+    const cur0 = await getOrCreateProfile(db, user);
+    if (raidPassInfo(cur0.stats).bought >= RAID_PASS_BUY_DAY) bad(`Você já comprou ${RAID_PASS_BUY_DAY} Passes de Raid hoje. Volte amanhã (ou troque PB na 🗼 Torre).`);
+    const paid = await db.walletAdd(user.id, 0, -RAID_PASS_GOLD);
+    if (!paid) bad(`Precisa de 🪙 ${RAID_PASS_GOLD} de ouro na conta.`);
+    let prof;
+    try {
+      prof = await mutateProfile(db, user.id, cur => {
+        const st = { ...(cur.stats || {}) };
+        const info = raidPassInfo(st);
+        if (info.bought >= RAID_PASS_BUY_DAY) bad(`Você já comprou ${RAID_PASS_BUY_DAY} Passes de Raid hoje.`);
+        const day = brDay();
+        st.raidPass = { ...(st.raidPass?.day === day ? st.raidPass : { used: false }), day, bought: info.bought + 1 };
+        st.bag = addToBag(st.bag, { raid_pass: 1 });
+        return { stats: st };
+      });
+    } catch (e) { await db.walletAdd(user.id, 0, RAID_PASS_GOLD); throw e; } // devolve o ouro
+    return { profile: await withCosmetic(db, prof), raidPass: raidPassInfo(prof.stats) };
   }
   if (body.op === 'gene_candy') { // 🧬 v64: Doce Genético — sorteia os IVs de novo (cada um: melhor de 2)
     let res = null;
@@ -758,6 +821,9 @@ function normalizeOptions(body, prev = {}) {
   // 💎 Megas: só no modo personalizado (Coleção, onde os Pokémon seguram Megapedras)
   if (body.megas !== undefined) o.megas = !!body.megas;
   o.megas = !!o.megas && ['collection', 'cup', 'duel'].includes(o.mode); // 💎🔴 v67: também na Copa e no Duelo
+  // 🔓 v71: Sem Restrição (só Coleção, não na Raid em Grupo): orçamento de time 100/150/250
+  if (body.free !== undefined) o.free = FREE_BUDGETS.includes(Number(body.free)) ? Number(body.free) : 0;
+  o.free = o.mode === 'collection' && o.rules !== 'bossraid' && FREE_BUDGETS.includes(Number(o.free)) ? Number(o.free) : 0;
   // entrar no meio da partida (online): ligado por padrão, menos no Battle Royale e no competitivo
   if (body.lateJoin !== undefined) o.allowLate = !!body.lateJoin;
   o.allowLate = o.allowLate !== false;
@@ -835,6 +901,7 @@ export async function matchOp(db, user, body) {
         const owned = new Set((prof.vault || []).map(v => v.uid));
         const uids = [...new Set((Array.isArray(body.teamUids) ? body.teamUids : []).map(String))].slice(0, 6);
         if (uids.some(u => !owned.has(u))) bad('Algum Pokémon não está na sua Coleção.');
+        checkFreeBudget(normalizeOptions({}, row.options || {}), (prof.vault || []).filter(v => uids.includes(v.uid))); // 🔓 v71
         me.teamUids = uids;
       }
       if (body.bringGold !== undefined) {
@@ -963,11 +1030,23 @@ async function startRoom(db, row, lobby, userId) {
   if (options.rules === 'bossraid') { // 🐉 v65
     if (mode !== 'collection') bad('🐉 A Raid em Grupo é no modo 📦 Coleção (cada um luta com um Pokémon do próprio time).');
     if (lobby.length > 4) bad('🐉 A Raid em Grupo é para até 4 treinadores.');
+    await useRaidPasses(db, lobby.filter(e => !e.isBot)); // 🎟️ v72: 1 passe por treinador
   }
   const players = [];
   for (const e of lobby) players.push(await playerCfg(db, e, options));
+  // 🔓 v71: Sem Restrição — confere o orçamento de cada um e monta times de CPU dentro do orçamento
+  if (options.free) {
+    for (const p of players.filter(x => x.teamMons?.length)) {
+      if (teamCost(p.teamMons) > options.free) bad(`🔓 O time de ${p.name} custa ${teamCost(p.teamMons)} pontos — o orçamento da sala é ${options.free}.`);
+    }
+    const hum = players.filter(p => p.teamMons?.length);
+    const avgCost = hum.length ? hum.reduce((a, p) => a + teamCost(p.teamMons), 0) / hum.length : options.free * 0.7;
+    const lv = hum.flatMap(p => p.teamMons.map(m => m.lvl));
+    const avgLvl = lv.length ? lv.reduce((a, b) => a + b, 0) / lv.length : 20;
+    players.filter(p => p.isBot).forEach((p, i) => { p.teamMons = freeBotTeam(randomSeed() + i, Math.min(options.free, avgCost), avgLvl); });
+  }
   // Coleção: CPUs ficam no nível médio das equipes humanas, para não serem atropeladas
-  if (mode === 'collection') {
+  if (mode === 'collection' && !options.free) {
     const lv = players.filter(p => p.teamMons?.length).flatMap(p => p.teamMons.map(m => m.lvl));
     if (lv.length) {
       const avg = Math.round(lv.reduce((a, b) => a + b, 0) / lv.length);
@@ -977,7 +1056,7 @@ async function startRoom(db, row, lobby, userId) {
   const mapId = await resolveMapId(db, options.map); // ✏️ v64: Kanto/temático editado no painel admin
   const state = createMatch({
     id: row.id, mode: 'online', seed: randomSeed(), now: Date.now(), players, map: mapId, mapData: await mapDataFor(db, mapId), rules: options.rules,
-    options: { dailyPokemon: await currentDaily(db), turnLimit: options.turnLimit || 0, trades: mode !== 'ranked', hardcore: !!options.hardcore, megas: !!options.megas, teams: options.teams || 0 }
+    options: { dailyPokemon: await currentDaily(db), turnLimit: options.turnLimit || 0, trades: mode !== 'ranked', hardcore: !!options.hardcore, megas: !!options.megas, teams: options.teams || 0, free: options.free || 0 }
   });
   state.roomMode = mode;
   const res = await save(db, row, { status: state.status === 'finished' ? 'finished' : 'playing', state, options }, userId);
@@ -1020,12 +1099,13 @@ async function createSolo(db, user, body) {
   await leaveOldLobbies(db, user);
   const bots = Math.max(1, Math.min(5, Number(body.bots) || 1));
   const useCollection = Array.isArray(body.teamUids) && body.teamUids.length > 0;
-  const options = normalizeOptions({ mode: useCollection ? 'collection' : 'balanced', maxPlayers: bots + 1, turnLimit: body.turnLimit ?? 60, levelCap: body.levelCap || 0, map: body.map, rules: body.rules, hardcore: !!body.hardcore, megas: !!body.megas, teams: body.teams });
+  const options = normalizeOptions({ mode: useCollection ? 'collection' : 'balanced', maxPlayers: bots + 1, turnLimit: body.turnLimit ?? 60, levelCap: body.levelCap || 0, map: body.map, rules: body.rules, hardcore: !!body.hardcore, megas: !!body.megas, teams: body.teams, free: body.free });
   if (options.rules === 'bossraid' && !useCollection) bad('🐉 Na Raid em Grupo escolha seu time da Coleção (o Pokémon que vai lutar sai dele).');
   const entry = lobbyEntry(profile, body, await skinFor(db, profile));
   if (useCollection) {
     const owned = new Set((profile.vault || []).map(v => v.uid));
     entry.teamUids = [...new Set(body.teamUids.map(String))].filter(u => owned.has(u)).slice(0, 6);
+    checkFreeBudget(options, (profile.vault || []).filter(v => entry.teamUids.includes(v.uid))); // 🔓 v71
   }
   if (useCollection && BRING_GOLD_OPTIONS.includes(Number(body.bringGold)) && Number(body.bringGold) > 0) {
     if ((profile.gold || 0) < Number(body.bringGold)) bad(`Você tem só ${profile.gold || 0} de ouro na conta.`);
@@ -1322,6 +1402,8 @@ export async function recordResults(db, state, options = {}) {
       const G = GUILD_POINTS;
       const gp = p.hardcoreLost || p.left ? 0 : G.match + G.badge * p.badges.length + G.capture * Math.min(20, p.stats.captures || 0) + (isWinner(state, p) ? G.win : 0) + (state.rules === 'bossraid' && state.lastRaid?.won ? G.raid : 0);
       Object.assign(st, addGuildPts(st, gp));
+      // 🔓 v71: PB da Torre pelas vitórias oficiais no Sem Restrição
+      if (p.freePb > 0 && !p.hardcoreLost && !p.left) { const tw = { pb: 0, ...(st.tower || {}) }; st.tower = { ...tw, pb: (tw.pb || 0) + p.freePb }; (state.pbChanges ||= {})[p.id] = p.freePb; }
       return { ...patch, stats: st, points: calcPoints(cur.pokedex || [], st) };
     });
     if (!saved) continue;

@@ -5,7 +5,7 @@ import { FARM_BIOMES, BIOME_IDS, RESOURCES, FARM_DECOR, DECOR_MAX, FARM_MAX_LEVE
 import { genderHtml } from '../../shared/data/gender.js';
 import { api } from '../api.js';
 import { esc, toast, openModal, closeModal, setModalBody, bindActions } from './dom.js';
-import { monSprite, avatarUrl, leaderUrl, itemIcon, furnIcon } from '../config.js';
+import { monSprite, monAnim, avatarUrl, leaderUrl, itemIcon, furnIcon } from '../config.js';
 import { canBreed, EGGS_PER_DAY, INCUBATOR_MAX, NATURE_COST, EGG_EVERY_H } from '../../shared/data/daycare.js';
 import { statCard, miniMon } from './common.js';
 import { RECIPES, FARM_ITEMS as FARM_ITEMS0, ARTISAN_LEVELS } from '../../shared/data/workshop.js';
@@ -298,7 +298,7 @@ export async function openFarm(ctx, profile, userId = null) {
         const pos = F.wall ? `left:${((p.x + 0.5) / ROOM_W) * 100}%;top:${17 + (p.y % 2) * 6}%;z-index:3` : cell(p.x, p.y); // móveis de parede ficam na parede
         return `<span class="hm-f ${F.part ? 'part' : ''} ${F.glow ? 'glow' : ''} ${F.floor ? 'flat' : ''} ${F.wall ? 'onwall' : ''} hmf-${p.f} ${homeEdit && homeSel === i ? 'sel' : ''}" data-act="hm-f" data-i="${i}" data-f="${p.f}" style="${pos};--fl:${p.fl ? -1 : 1};--fw:${furnW(p.f) * (p.s || 1)}">${F.part ? '' : furnIcon(p.f, F.icon)}</span>`; }).join('')}
       ${comp ? `<button class="hm-pal hm-comp ${palAt('comp') ? 'placed' : ''}" data-act="hm-talk" data-pal="comp" style="${palAt('comp') ? cell(palAt('comp').x, palAt('comp').y) : ''}" title="${esc(comp.name)}"><img src="${leaderUrl(comp.sprite)}" alt=""><span class="hm-bubble">${farm.mine && !h.talked ? '💬' : '💞'}</span></button>` : ''}
-      ${fav ? `<button class="hm-pal hm-fav ${palAt('fav') ? 'placed' : ''}" data-act="hm-play" data-pal="fav" style="${palAt('fav') ? cell(palAt('fav').x, palAt('fav').y) : ''}" title="${esc(fav.nick || getSpecies(fav.sp).name)}"><img src="${monSprite({ sp: fav.sp, shiny: fav.shiny })}" alt=""><span class="hm-bubble">${farm.mine && !h.played ? '🎾' : '♪'}</span></button>` : ''}
+      ${fav ? `<button class="hm-pal hm-fav ${palAt('fav') ? 'placed' : ''}" data-act="hm-play" data-pal="fav" style="${palAt('fav') ? cell(palAt('fav').x, palAt('fav').y) : ''}" title="${esc(fav.nick || getSpecies(fav.sp).name)}"><img src="${monAnim({ sp: fav.sp, shiny: fav.shiny })}" alt=""><span class="hm-bubble">${farm.mine && !h.played ? '🎾' : '♪'}</span></button>` : ''}
     </div>`;
   };
   const homeView = () => {
@@ -792,7 +792,7 @@ export async function openFarm(ctx, profile, userId = null) {
     hatch: d => run(async () => {
       const r = await api('profile', { op: 'farm_hatch', id: d.id });
       const b = r.baby, mut = b.mutations || [];
-      openModal('hatch', '🐣 Nasceu!', `<div class="center dc-born">${statCard(b)}
+      openModal('hatch', '🐣 Nasceu!', `<div class="center dc-born">${statCard(b, { anim: true })}
         ${mut.length ? `<div class="dc-mut">🧬 <b>Mutação!</b><br>${mut.map(x => ({ shiny: '✨ SHINY!', aura: '🌈 Aura ' + esc(b.aura || ''), perfect: '💯 Potencial máximo!' })[x] || esc(MUTATION_LABEL[x] || x)).join('<br>')}</div>` : ''}
         <p class="small muted">Foi para a sua Coleção.</p></div>`);
       return r;

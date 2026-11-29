@@ -30,6 +30,7 @@ import { COMPANIONS } from '../../shared/data/companions.js';
 import { openCompanionPicker } from './missions.js';
 // Telas fora da partida: login, hub do treinador, lobby online, sala de espera, partida local, coleção, ranking e admin.
 import { STARTERS, getSpecies, SPECIES_LIST } from '../../shared/data/pokemon.js';
+import { FREE_BUDGETS, FREE_DEFAULT, teamCost, monCost } from '../../shared/rules/free.js';
 import { evoSummary, evoItemsFor, itemEvoTarget, levelEvoTarget } from '../../shared/data/evolution.js';
 import { GMAX } from '../../shared/data/gmax.js';
 import { releaseGold, releaseLabel } from '../../shared/data/release.js';
@@ -136,17 +137,21 @@ function sortCollection(vault) {
 }
 
 /** Grade de seleção de até 6 Pokémon da Coleção. */
-function teamPicker(vault, selected, levelCap, act = 'pick') {
+function teamPicker(vault, selected, levelCap, act = 'pick', budget = 0) {
   const list = sortCollection(vault);
   if (!list.length) return '<p class="small muted">Sua Coleção está vazia. Jogue um Treino contra CPUs ou uma partida online — tudo que você capturar vem para cá.</p>';
   setTimeout(() => vfBind(document), 0); // liga a busca depois de desenhar
-  return `<p class="small">Escolhidos: <b>${selected.length}/6</b> ${selected.length ? '' : '<span class="muted">(sem escolher = começa com o inicial)</span>'}</p>
+  const capped = m => ({ ...m, lvl: levelCap ? Math.min(levelCap, m.lvl) : m.lvl });
+  const used = budget ? teamCost((vault || []).filter(m => selected.includes(m.uid)).map(capped)) : 0;
+  // 🔓 v71: medidor do orçamento do Sem Restrição
+  const meter = budget ? `<div class="free-meter ${used > budget ? 'over' : ''}"><b>🔓 Orçamento: ${used}/${budget}</b><span class="fm-bar"><i style="width:${Math.min(100, Math.round(100 * used / budget))}%"></i></span><span class="tiny muted">raridade + nível/5 (comum 4 · incomum 8 · raro 14 · muito raro 24 · lendário 70 · mítico 75; +6 Megapedra, +4 Fator Gmax)</span></div>` : '';
+  return `<p class="small">Escolhidos: <b>${selected.length}/6</b> ${selected.length ? '' : '<span class="muted">(sem escolher = começa com o inicial)</span>'}</p>${meter}
     <div class="vf-scope">${vfBar('team', { compact: true })}
     <div class="pick-grid" style="max-height:300px;overflow:auto">${list.map((m, i) => {
       const on = selected.includes(m.uid);
       const lv = levelCap ? Math.min(levelCap, m.lvl) : m.lvl;
       return `<div class="pick ${on ? 'on' : ''}" ${vfAttrs(m, i)} data-act="${act}" data-uid="${esc(m.uid)}" title="${esc(getSpecies(m.sp)?.name)}">
-        <img src="${monSprite(m)}" alt="${esc(getSpecies(m.sp)?.name)}">${esc(getSpecies(m.sp)?.name)}${m.shiny ? ' ✨' : ''}<br>Nv.${lv}${levelCap && m.lvl > levelCap ? ` <span class="muted">(${m.lvl})</span>` : ''}${on ? ` <b>#${selected.indexOf(m.uid) + 1}</b>` : ''}${BADGES_TO_USE[getSpecies(m.sp)?.tier] && !m.trust ? `<br><span class="lock-tag">🔒 ${BADGES_TO_USE[getSpecies(m.sp).tier]} insígnias</span>` : ''}</div>`;
+        <img src="${monSprite(m)}" alt="${esc(getSpecies(m.sp)?.name)}">${esc(getSpecies(m.sp)?.name)}${m.shiny ? ' ✨' : ''}<br>Nv.${lv}${levelCap && m.lvl > levelCap ? ` <span class="muted">(${m.lvl})</span>` : ''}${on ? ` <b>#${selected.indexOf(m.uid) + 1}</b>` : ''}${budget ? `<br><span class="cost-tag ${!on && used + monCost(capped(m)) > budget ? 'over' : ''}">🔓 ${monCost(capped(m))} pts</span>` : BADGES_TO_USE[getSpecies(m.sp)?.tier] && !m.trust ? `<br><span class="lock-tag">🔒 ${BADGES_TO_USE[getSpecies(m.sp).tier]} insígnias</span>` : ''}</div>`;
     }).join('')}</div></div>`;
 }
 
@@ -201,7 +206,7 @@ export async function hubScreen(root, ctx) {
         ${modeTile('online', 't-blue', '🌐', 'Online', 'Crie ou entre em salas: Balanceado, Coleção, Competitivo (Liga), Battle Royale, Conquista.', !profile)}
         ${modeTile('teams', 't-sky', '🤝', 'Duplas e Trios', 'Jogue em time no tabuleiro: passem itens, curem juntos, ajudem nas batalhas. O time vence junto.', !profile)}
         ${modeTile('war', 't-crimson', '🏰', 'Guerra de Regiões', 'Conquista por times: pintem as cidades com a cor do time. Cada cidade a mais rende +15% para todos.', !profile)}
-        ${modeTile('braid', 't-dragon', '🐉', 'Raid em Grupo', 'Até 4 treinadores contra um chefe lendário ou Mega em 3 fases. Papéis, MVP e captura.', !profile, 'wide')}
+        ${modeTile('braid', 't-dragon', '🐉', 'Raid em Grupo', `Até 4 treinadores contra um chefe lendário ou Mega em 3 fases. Papéis, MVP e captura. ${raidPassLine(profile)}`, !profile, 'wide')}
         ${modeTile('duel', 't-red', '⚔️', 'Duelo PVP', 'Chame todos os online para um duelo 1x1 (ou aceite um desafio). Vale Elo. No fim, volta para onde estava.', !profile)}
         ${modeTile('series', 't-green', '<img class="mt-logo" src="/icons/icon-192.png" alt="">', 'Liga das Séries', `Série D → A no estilo Brasileirão. Seu time de defesa joga por você offline.${profile?.stats?.serie?.season ? ` · ${['🟤 D', '⚪ C', '🟡 B', '🏆 A'][profile.stats.serie.div | 0]} · ${profile.stats.serie.pts | 0} pts` : ''}`, !profile, '', true)}
         ${modeTile('cup', 't-gold', '🏟️', 'Copa', 'Chaveamento de até 8 treinadores. O campeão ganha 💎.', !profile)}
@@ -304,11 +309,31 @@ function teamModeChooser(ctx, profile, o) {
   });
 }
 
+// 🎟️ v72: Passe de Raid — 1 grátis por dia; extras com o item (ouro ou PB da Torre)
+const RP_GOLD = 3000, RP_MAX = 3;
+const brDayC = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+function raidPassState(profile) {
+  const rp = profile?.stats?.raidPass || {};
+  const today = rp.day === brDayC();
+  return { free: !today || !rp.used, extra: profile?.stats?.bag?.raid_pass || 0, bought: today ? rp.bought || 0 : 0 };
+}
+function raidPassLine(profile) {
+  if (!profile) return '';
+  const r = raidPassState(profile);
+  return r.free ? '🎟️ Passe grátis de hoje disponível.' : r.extra ? `🎟️ ${r.extra} Passe${r.extra > 1 ? 's' : ''} de Raid na Mochila.` : '🎟️ Passe de hoje usado.';
+}
+function raidPassBox(profile) {
+  const r = raidPassState(profile);
+  return `<div class="bring-gold rp-box"><b>🎟️ Passe de Raid</b> <span class="small">${r.free ? '✅ o passe grátis de hoje está disponível' : '❌ o passe grátis de hoje já foi usado'} · ${r.extra} na Mochila</span>
+    <div class="tiny muted">Cada Raid em Grupo gasta 1 passe de cada treinador (primeiro o grátis do dia, depois os da Mochila). Raids do tabuleiro não gastam. Passe novo todo dia à meia-noite.</div>
+    <div class="row" style="gap:6px;margin-top:4px"><button class="btn sm green" data-act="rp-buy" ${r.bought >= RP_MAX || (profile?.gold || 0) < RP_GOLD ? 'disabled' : ''}>Comprar 1 passe · 🪙 ${RP_GOLD.toLocaleString('pt-BR')}</button><span class="tiny muted">${r.bought}/${RP_MAX} comprados hoje · também na 🗼 Torre (30 PB)</span></div></div>`;
+}
+
 function soloModal(profile, ctx, preset = {}) {
-  const st = { bots: 2, turnLimit: 60, useTeam: false, starter: 'charmander', team: [], map: 'kanto', bring: 0, rules: 'classic', hardcore: false, megas: false, items: {}, teams: 0, ...preset };
+  const st = { bots: 2, turnLimit: 60, useTeam: false, starter: 'charmander', team: [], map: 'kanto', bring: 0, rules: 'classic', hardcore: false, megas: false, items: {}, teams: 0, free: 0, ...preset };
   const raidMode = () => st.rules === 'bossraid';
   const body = () => `
-    ${raidMode() ? '<p class="small">🐉 <b>Raid em Grupo</b>: escolha seu time da Coleção — na hora da Raid você entra com 1 Pokémon e escolhe o papel. As CPUs entram junto com você.</p>' : ''}
+    ${raidMode() ? `<p class="small">🐉 <b>Raid em Grupo</b>: escolha seu time da Coleção — na hora da Raid você entra com 1 Pokémon e escolhe o papel. As CPUs entram junto com você.</p>${raidPassBox(profile)}` : ''}
     ${st.teams ? `<p class="small">🤝 <b>${st.teams === 2 ? 'Duplas' : 'Trios'}</b>: CPUs também viram seus parceiros de time. Precisa de pelo menos ${st.teams * 2 - 1} CPUs para formar ${st.teams === 2 ? '2 duplas' : '2 trios'}.</p>` : ''}
     <div class="grid2">
       <div class="field"><label>Times</label><select class="input" id="s-teams" ${raidMode() ? 'disabled' : ''}><option value="0" ${!st.teams ? 'selected' : ''}>Cada um por si</option><option value="2" ${st.teams === 2 ? 'selected' : ''}>🤝 Duplas</option><option value="3" ${st.teams === 3 ? 'selected' : ''}>🤝 Trios</option></select></div>
@@ -320,18 +345,19 @@ function soloModal(profile, ctx, preset = {}) {
       <div class="field"><label>Dificuldade</label><select class="input" id="s-hc"><option value="0" ${!st.hardcore ? 'selected' : ''}>Normal</option><option value="1" ${st.hardcore ? 'selected' : ''}>☠️ Hardcore</option></select><div class="tiny muted">${HARDCORE_TXT}</div></div>
     </div>
     <div class="tabs" style="margin:10px 0"><button class="btn sm ${!st.useTeam ? 'primary' : ''}" data-act="use-starter">🌱 Começar com inicial</button><button class="btn sm ${st.useTeam ? 'primary' : ''}" data-act="use-team">📦 Levar time da Coleção</button></div>
-    ${st.useTeam ? teamPicker(profile?.vault, st.team, 0) + `
+    ${st.useTeam ? `<div class="bring-gold free-pick"><b>🔓 Sem Restrição</b> <select class="input sm" id="s-free" style="width:auto;display:inline-block" ${raidMode() ? 'disabled' : ''}><option value="0" ${!st.free ? 'selected' : ''}>Desligado (obediência por insígnias)</option>${FREE_BUDGETS.map(b => `<option value="${b}" ${st.free === b ? 'selected' : ''}>Ligado · orçamento ${b}</option>`).join('')}</select>
+        <div class="tiny muted">Todos obedecem desde o início; cada Pokémon custa pontos (raridade + nível). O mapa acompanha a força da sala, Líderes/Elite/Campeão ficam mais fortes (Elite e Campeão com Mega), quem está atrás ganha +1 na captura e +20% de ouro. Prêmios 70%, mas Líder/Elite/Campeão dão PB da 🗼 Torre.</div></div>` + teamPicker(profile?.vault, st.team, 0, 'pick', raidMode() ? 0 : st.free) + `
       <div class="bring-gold"><b>🪙 Levar ouro da conta</b> <span class="tiny muted">(você tem ${profile?.gold || 0}; o que sobrar volta no fim)</span>
                 <div class="row" style="gap:4px;margin-top:4px">${[0, 300, 600, 1000, 2000].map(v => `<button class="btn sm ${(st.bring) === v ? 'primary' : ''}" data-act="s-bring" data-v="${v}" ${v > (profile?.gold || 0) ? 'disabled' : ''}>${v ? v : 'Nada'}</button>`).join('')}</div></div>
       <div class="bring-gold"><b>🎒 Levar itens da Mochila</b> <span class="tiny muted">${esc(bringSummary(st.items))}</span> <button class="btn sm" data-act="s-items">Escolher</button></div>
       <div class="bring-gold"><b>💎 Mega / 🔴 Gigantamax</b> <select class="input sm" id="s-megas" style="width:auto;display:inline-block"><option value="0" ${!st.megas ? 'selected' : ''}>Desligado</option><option value="1" ${st.megas ? 'selected' : ''}>Megas e Gigantamax liberados</option></select> <span class="tiny muted">${[profile?.stats?.megaBracelet ? '🔗 Bracelete Mega' : '', profile?.stats?.dynamaxBand ? '🔴 Pulseira Dynamax' : ''].filter(Boolean).join(' + ') || 'precisa do 🔗 Bracelete Mega ou da 🔴 Pulseira Dynamax (caem em Raids)'}</span></div>` : starterPicker(st.starter)}
     <button class="btn primary block" data-act="go" style="margin-top:10px">▶ Começar treino</button>`;
   const ov = openModal('solo', raidMode() ? '🐉 Raid em Grupo com CPUs' : st.teams ? '🤝 Treino em time com CPUs' : '🤖 Treino contra CPUs', body(), { wide: true });
-  const keep = () => { st.teams = Number(ov.querySelector('#s-teams')?.value || 0); st.bots = Number(ov.querySelector('#s-bots').value); st.turnLimit = Number(ov.querySelector('#s-turns').value); st.map = ov.querySelector('#s-map').value; st.rules = ov.querySelector('#s-rules').value; st.hardcore = ov.querySelector('#s-hc').value === '1'; if (ov.querySelector('#s-megas')) st.megas = ov.querySelector('#s-megas').value === '1'; };
+  const keep = () => { st.teams = Number(ov.querySelector('#s-teams')?.value || 0); st.bots = Number(ov.querySelector('#s-bots').value); st.turnLimit = Number(ov.querySelector('#s-turns').value); st.map = ov.querySelector('#s-map').value; st.rules = ov.querySelector('#s-rules').value; st.hardcore = ov.querySelector('#s-hc').value === '1'; if (ov.querySelector('#s-megas')) st.megas = ov.querySelector('#s-megas').value === '1'; if (ov.querySelector('#s-free')) st.free = Number(ov.querySelector('#s-free').value) || 0; };
   const re = () => { keep(); setModalBody('solo', body()); };
   // 🤝 v65c: escolher Duplas/Trios já ajusta o número de CPUs (dupla = você + 1 CPU contra 2 CPUs)
   ov.addEventListener('change', e => {
-    if (!['s-teams', 's-rules', 's-bots'].includes(e.target.id)) return;
+    if (!['s-teams', 's-rules', 's-bots', 's-free'].includes(e.target.id)) return;
     keep();
     if (st.teams && !raidMode() && st.bots < st.teams * 2 - 1) st.bots = st.teams * 2 - 1;
     if (raidMode()) { st.useTeam = true; st.bots = Math.min(st.bots, 3); }
@@ -344,13 +370,17 @@ function soloModal(profile, ctx, preset = {}) {
     pick: d => { togglePick(st.team, d.uid); re(); },
     's-bring': d => { st.bring = Number(d.v); re(); },
     's-items': () => bringItemsPicker(profile, st.items, sel => { st.items = sel; re(); }),
+    'rp-buy': async () => {
+      try { const r = await api('profile', { op: 'raid_pass_buy' }); profile = r.profile; toast('🎟️ Passe de Raid comprado! Foi para a Mochila.', 'good'); re(); } catch (e) { toast(e.message, 'bad'); }
+    },
     go: async () => {
       keep();
       try {
         if (raidMode() && !st.team.length) return toast('🐉 Escolha seu time da Coleção para a Raid em Grupo.', 'bad');
         if (st.teams && st.bots + 1 < st.teams * 2) return toast(`Para ${st.teams === 2 ? 'Duplas' : 'Trios'} são precisas pelo menos ${st.teams * 2 - 1} CPUs.`, 'bad');
         if (raidMode() && st.bots > 3) return toast('🐉 A Raid em Grupo é para até 4 treinadores (até 3 CPUs).', 'bad');
-        const { match } = await api('match', { op: 'solo', teams: raidMode() ? 0 : st.teams, bots: st.bots, turnLimit: st.turnLimit, map: st.map, rules: st.rules, hardcore: st.hardcore, megas: st.useTeam && st.megas, bringGold: st.useTeam ? st.bring : 0, bringItems: st.useTeam ? st.items : {}, starter: st.starter, teamUids: st.useTeam ? st.team : [] });
+        if (raidMode()) { const r = raidPassState(profile); if (!r.free && !r.extra) return toast(`🎟️ Você já usou o passe grátis de hoje. Compre um Passe de Raid (🪙 ${RP_GOLD}) ou troque PB na Torre.`, 'bad'); }
+        const { match } = await api('match', { op: 'solo', teams: raidMode() ? 0 : st.teams, bots: st.bots, turnLimit: st.turnLimit, map: st.map, rules: st.rules, hardcore: st.hardcore, megas: st.useTeam && st.megas, bringGold: st.useTeam ? st.bring : 0, bringItems: st.useTeam ? st.items : {}, starter: st.starter, teamUids: st.useTeam ? st.team : [], free: st.useTeam && !raidMode() ? st.free : 0 });
         closeModal('solo');
         ctx.openOnline(match.id);
       } catch (e) { toast(e.message, 'bad'); }
@@ -612,7 +642,7 @@ function collectionModal(profile, onChange) {
     const bagNow = profile?.stats?.bag || {};
     const evoReady = x => !!levelEvoTarget(x) || evoItemsFor(x).some(id => (bagNow[id] || 0) > 0);
     const bx = boxOf(m.uid);
-    const html = `<div class="vm-detail">${statCard(m, { extra: actBtns(m, bx, evoReady) })}</div>`;
+    const html = `<div class="vm-detail">${statCard(m, { extra: actBtns(m, bx, evoReady), anim: true })}</div>`;
     if (document.getElementById('vault-mon')) { setModalBody('vault-mon', html); return; }
     const ov2 = openModal('vault-mon', `${esc(m.nick || getSpecies(m.sp)?.name || '')}`, html);
     const wrapped = {};
@@ -696,6 +726,7 @@ export async function lobbyScreen(root, ctx) {
         </div>
         <div class="field"><label>Times</label><select class="input" id="c-teams"><option value="0">Cada um por si</option><option value="2">🤝 Duplas (o time vence junto)</option><option value="3">🤝 Trios</option></select></div>
         <div class="field"><label>Dificuldade</label><select class="input" id="c-hc"><option value="0">Normal</option><option value="1">☠️ Hardcore — perdeu a equipe, está fora e perde tudo</option></select></div>
+        <div class="field hidden" id="c-free-f"><label>🔓 Sem Restrição</label><select class="input" id="c-free"><option value="0">Desligado (obediência por insígnias)</option>${FREE_BUDGETS.map(b => `<option value="${b}" ${b === FREE_DEFAULT ? '' : ''}>Ligado · orçamento ${b}</option>`).join('')}</select><div class="tiny muted">Só no 📦 Coleção: todos obedecem, cada Pokémon custa pontos (raridade + nível) até o orçamento; o mapa acompanha a força da sala; quem está atrás ganha ajuda; prêmios 70% + PB da Torre.</div></div>
         <div class="field hidden" id="c-megas-f"><label>Mega / Gigantamax</label><select class="input" id="c-megas" title="Mega: 🔗 Bracelete + Megapedra · Gigantamax: 🔴 Pulseira Dynamax + Fator Gigantamax"><option value="0" >💎 Desligado</option><option value="1" >💎🔴 Megas e Gigantamax liberados</option></select><div class="tiny muted">Coleção, 🏟️ Copa e ⚔️ Duelo: 1 Mega Evolução OU 1 Gigantamax por batalha (Mega: 🔗 Bracelete + Megapedra segurada · Gigantamax: 🔴 Pulseira Dynamax + Pokémon com o Fator, dura 3 rodadas).</div></div>
         <div class="field hidden" id="c-cap-f"><label>Nível máximo dos Pokémon levados</label><select class="input" id="c-cap"><option value="0">Sem limite</option><option value="15">15</option><option value="25">25</option><option value="35">35</option><option value="45">45</option></select></div>
         <div class="grid2">
@@ -716,6 +747,7 @@ export async function lobbyScreen(root, ctx) {
   root.querySelector('#c-mode').addEventListener('change', e => {
     root.querySelector('#c-cap-f').classList.toggle('hidden', !TEAM_MODES.includes(e.target.value));
     root.querySelector('#c-megas-f').classList.toggle('hidden', !['collection', 'cup', 'duel'].includes(e.target.value));
+    root.querySelector('#c-free-f').classList.toggle('hidden', e.target.value !== 'collection');
     if (e.target.value === 'ranked') { root.querySelector('#c-turns').value = '40'; }
   });
   const load = async () => {
@@ -729,7 +761,7 @@ export async function lobbyScreen(root, ctx) {
   };
   const go = async p => { try { const { match } = await p; ctx.openRoom(match.id); } catch (e) { toast(e.message, 'bad'); } };
   bindActions(root, {
-    create: () => go(api('match', { op: 'create', name: v('#c-name'), mode: v('#c-mode'), maxPlayers: Number(v('#c-max')), turnLimit: Number(v('#c-turns')), levelCap: Number(v('#c-cap')), map: v('#c-map'), rules: v('#c-rules'), teams: Number(v('#c-teams')), hardcore: v('#c-hc') === '1', megas: ['collection', 'cup', 'duel'].includes(v('#c-mode')) && v('#c-megas') === '1', pin: v('#c-pin'), isPublic: v('#c-pub') === '1' })),
+    create: () => go(api('match', { op: 'create', name: v('#c-name'), mode: v('#c-mode'), maxPlayers: Number(v('#c-max')), turnLimit: Number(v('#c-turns')), levelCap: Number(v('#c-cap')), map: v('#c-map'), rules: v('#c-rules'), teams: Number(v('#c-teams')), hardcore: v('#c-hc') === '1', megas: ['collection', 'cup', 'duel'].includes(v('#c-mode')) && v('#c-megas') === '1', free: v('#c-mode') === 'collection' ? Number(v('#c-free')) || 0 : 0, pin: v('#c-pin'), isPublic: v('#c-pub') === '1' })),
     'join-code': async () => {
       try { const { match } = await api('match', { op: 'join', code: v('#j-code'), pin: v('#j-pin') }); if (match.status === 'playing') ctx.openOnline(match.id); else ctx.openRoom(match.id); } catch (e) { toast(e.message, 'bad'); }
     },
@@ -775,7 +807,7 @@ export async function roomScreen(root, ctx, matchId) {
       <div class="hub-grid">
         <div class="card col">
           <div class="spread"><h3>🏟️ ${esc(match.name)}</h3><span class="chip gold" style="font-size:14px">Código: ${esc(match.code)}</span></div>
-          <div class="row">${modeChip(mode, o.levelCap)}${o.hardcore ? '<span class="chip red">☠️ Hardcore</span>' : ''}${o.megas ? '<span class="chip purple">💎🔴 Mega/Gmax</span>' : ''}${o.teams >= 2 ? `<span class="chip blue">🤝 ${o.teams === 2 ? 'Duplas' : 'Trios'}</span>` : ''}${o.rules === 'bossraid' ? '<span class="chip purple">🐉 Raid em Grupo</span>' : ''}<span class="small muted">${o.maxPlayers} jogadores · ${o.turnLimit || 60} turnos · ${o.rules === 'royale' ? '⚔️ Arena Royale' : mapChoiceName(o.map || 'kanto')} · ${GAME_RULES[o.rules || 'classic'].icon} ${GAME_RULES[o.rules || 'classic'].name} ${match.hasPin ? '· 🔒 PIN' : ''}</span></div>
+          <div class="row">${modeChip(mode, o.levelCap)}${o.hardcore ? '<span class="chip red">☠️ Hardcore</span>' : ''}${o.megas ? '<span class="chip purple">💎🔴 Mega/Gmax</span>' : ''}${o.teams >= 2 ? `<span class="chip blue">🤝 ${o.teams === 2 ? 'Duplas' : 'Trios'}</span>` : ''}${o.rules === 'bossraid' ? `<span class="chip purple">🐉 Raid em Grupo</span><span class="chip">${esc(raidPassLine(profile))}</span>${!raidPassState(profile).free && !raidPassState(profile).extra ? `<button class="btn sm green" data-act="rp-buy">🎟️ Comprar passe · 🪙 ${RP_GOLD.toLocaleString('pt-BR')}</button>` : ''}` : ''}<span class="small muted">${o.maxPlayers} jogadores · ${o.turnLimit || 60} turnos · ${o.rules === 'royale' ? '⚔️ Arena Royale' : mapChoiceName(o.map || 'kanto')} · ${GAME_RULES[o.rules || 'classic'].icon} ${GAME_RULES[o.rules || 'classic'].name} ${match.hasPin ? '· 🔒 PIN' : ''}</span></div>
           <div class="tiny muted">${esc(MODE_INFO[mode]?.desc || '')}${o.rules && o.rules !== 'classic' ? ' · ' + esc(GAME_RULES[o.rules].desc) : ''}</div>
           ${isHost ? `<div class="grid2">
             <select class="input" id="o-mode">${Object.entries(MODE_INFO).map(([k, m]) => `<option value="${k}" ${k === mode ? 'selected' : ''}>${m.icon} ${m.name}</option>`).join('')}</select>
@@ -784,6 +816,7 @@ export async function roomScreen(root, ctx, matchId) {
             <select class="input" id="o-turns">${[[30, 'Rápida (30)'], [40, 'Competitiva (40)'], [45, 'Média (45)'], [60, 'Normal (60)']].map(([v, l]) => `<option value="${v}" ${v === (o.turnLimit || 60) ? 'selected' : ''}>${l}</option>`).join('')}</select>
             ${['balanced', 'collection'].includes(mode) && o.rules !== 'bossraid' ? `<select class="input" id="o-teams"><option value="0" ${!o.teams ? 'selected' : ''}>Cada um por si</option><option value="2" ${o.teams === 2 ? 'selected' : ''}>🤝 Duplas</option><option value="3" ${o.teams === 3 ? 'selected' : ''}>🤝 Trios</option></select>` : ''}
             <select class="input" id="o-hc" title="${esc(HARDCORE_TXT)}"><option value="0" ${!o.hardcore ? 'selected' : ''}>Dificuldade normal</option><option value="1" ${o.hardcore ? 'selected' : ''}>☠️ Hardcore</option></select>
+            ${mode === 'collection' && o.rules !== 'bossraid' ? `<select class="input" id="o-free" title="🔓 Sem Restrição: todos obedecem, orçamento de time"><option value="0" ${!o.free ? 'selected' : ''}>🔒 Obediência por insígnias</option>${FREE_BUDGETS.map(b => `<option value="${b}" ${o.free === b ? 'selected' : ''}>🔓 Sem Restrição · ${b}</option>`).join('')}</select>` : ''}
             ${['collection', 'cup', 'duel'].includes(mode) ? `<select class="input" id="o-megas" title="Mega (Bracelete + Megapedra) e Gigantamax (Pulseira + Fator)"><option value="0" ${!o.megas ? 'selected' : ''}>💎 Sem Mega/Gigantamax</option><option value="1" ${o.megas ? 'selected' : ''}>💎🔴 Mega e Gigantamax liberados</option></select>` : ''}
             ${o.rules !== 'royale' && !['ranked', 'duel', 'cup'].includes(mode) ? `<select class="input" id="o-late"><option value="1" ${o.allowLate !== false ? 'selected' : ''}>🙋 Pode entrar no meio</option><option value="0" ${o.allowLate === false ? 'selected' : ''}>🔒 Sem entrar no meio</option></select>` : ''}
             ${TEAM_MODES.includes(mode) ? `<select class="input" id="o-cap">${[[0, 'Sem limite de nível'], [15, 'Nível máx 15'], [25, 'Nível máx 25'], [35, 'Nível máx 35'], [45, 'Nível máx 45'], [50, 'Nível máx 50']].map(([v, l]) => `<option value="${v}" ${v === (o.levelCap || 0) ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}
@@ -802,8 +835,8 @@ export async function roomScreen(root, ctx, matchId) {
         <div class="card col">
           ${TEAM_MODES.includes(mode)
             ? mode === 'collection' ? `<h3>📦 Seu time (até 6 da Coleção)</h3>
-              <p class="tiny muted">O resto da sua Coleção vai para o PC da partida (troque numa cidade). Regra das insígnias vale para todos: Azul precisa de 1, Vermelho de 2 e Amarelo (lendários) de 3 para lutar (Bola da Confiança e inicial obedecem sempre). Se nenhum do seu time obedecer sem insígnias, o inicial escolhido abaixo entra junto.</p>
-              ${teamPicker(profile?.vault, picks, o.levelCap || 0)}
+              <p class="tiny muted">${o.free ? `🔓 <b>Sem Restrição</b>: todos obedecem desde o início. O time tem que caber no orçamento de ${o.free} pontos. O mapa acompanha a força da sala e quem está atrás ganha ajuda. Prêmios 70% + PB da Torre por Líder/Elite/Campeão.` : 'O resto da sua Coleção vai para o PC da partida (troque numa cidade). Regra das insígnias vale para todos: Azul precisa de 1, Vermelho de 2 e Amarelo (lendários) de 3 para lutar (Bola da Confiança e inicial obedecem sempre). Se nenhum do seu time obedecer sem insígnias, o inicial escolhido abaixo entra junto.'}</p>
+              ${teamPicker(profile?.vault, picks, o.levelCap || 0, 'pick', o.free || 0)}
               <div class="bring-gold"><b>🪙 Levar ouro da conta</b> <span class="tiny muted">(você tem ${profile?.gold || 0}; o que sobrar volta no fim)</span>
                 <div class="row" style="gap:4px;margin-top:4px">${[0, 300, 600, 1000, 2000].map(v => `<button class="btn sm ${(mine?.bringGold || 0) === v ? 'primary' : ''}" data-act="bring" data-v="${v}" ${v > (profile?.gold || 0) ? 'disabled' : ''}>${v ? v : 'Nada'}</button>`).join('')}</div></div>
               <div class="bring-gold"><b>🎒 Levar itens da Mochila</b> <span class="tiny muted">${esc(bringSummary(mine?.bringItems))}</span> <button class="btn sm" data-act="bring-items">Escolher</button></div>
@@ -824,7 +857,7 @@ export async function roomScreen(root, ctx, matchId) {
       const text = root.querySelector('#r-msg').value.trim();
       if (text) await op({ op: 'chat', text });
     });
-    const sendOpts = () => op({ op: 'options', teams: Number(root.querySelector('#o-teams')?.value || 0), mode: root.querySelector('#o-mode').value, map: root.querySelector('#o-map')?.value, rules: root.querySelector('#o-rules')?.value, turnLimit: Number(root.querySelector('#o-turns').value), levelCap: Number(root.querySelector('#o-cap')?.value || 0), hardcore: root.querySelector('#o-hc')?.value === '1', megas: root.querySelector('#o-megas')?.value === '1', ...(root.querySelector('#o-late') ? { lateJoin: root.querySelector('#o-late').value === '1' } : {}) });
+    const sendOpts = () => op({ op: 'options', teams: Number(root.querySelector('#o-teams')?.value || 0), mode: root.querySelector('#o-mode').value, map: root.querySelector('#o-map')?.value, rules: root.querySelector('#o-rules')?.value, turnLimit: Number(root.querySelector('#o-turns').value), levelCap: Number(root.querySelector('#o-cap')?.value || 0), hardcore: root.querySelector('#o-hc')?.value === '1', megas: root.querySelector('#o-megas')?.value === '1', free: Number(root.querySelector('#o-free')?.value || 0), ...(root.querySelector('#o-late') ? { lateJoin: root.querySelector('#o-late').value === '1' } : {}) });
     root.querySelectorAll('#o-mode, #o-rules, #o-teams, #o-map, #o-turns, #o-cap, #o-hc, #o-late').forEach(el => el.addEventListener('change', sendOpts));
   };
 
@@ -851,6 +884,7 @@ export async function roomScreen(root, ctx, matchId) {
     },
     ready: () => op({ op: 'update', ready: !match.lobby.find(e => e.id === meId)?.ready }),
     bring: d => op({ op: 'update', bringGold: Number(d.v) }),
+    'rp-buy': async () => { try { profile = (await api('profile', { op: 'raid_pass_buy' })).profile; toast('🎟️ Passe de Raid comprado! Foi para a Mochila.', 'good'); render(); } catch (e) { toast(e.message, 'bad'); } },
     'bring-items': () => { const mine = match.lobby.find(e => e.id === meId); bringItemsPicker(profile, mine?.bringItems, sel => op({ op: 'update', bringItems: sel })); },
     bot: () => op({ op: 'add_bot' }),
     squad: d => op({ op: 'squad', target: d.id, squad: d.sq === '' ? null : Number(d.sq) }),

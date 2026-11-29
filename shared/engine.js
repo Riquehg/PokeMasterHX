@@ -43,6 +43,7 @@ import { botAction } from './bots.js';
 import { RULE_IDS, setupRules, onRound, knockOut, rulesOf, royaleClash, royaleHealCheck, checkRoyaleEnd, royaleRank, alivePlayers,
   conquestGym, conquestBattleEnd, garrisonAction, conquestVisit, conquestRank, ownerOf } from './rules/modes.js';
 
+import { freeOn, freePower, freeWildRange, freeNpcTeam, markUnderdogs, FREE_BUDGETS, FREE_UNDERDOG, FREE_PB } from './rules/free.js';
 import { teamsOn, teamSize, assignSquads, allies, teamAction, markTeamWin, squadOf, squadIds, squadMembers, squadScore, squadName, HEAL_PULSE_RANGE, shareBadge } from './rules/teams.js';
 
 export const ENGINE_VERSION = 2;
@@ -92,7 +93,8 @@ export function createMatch(config) {
       trades: config.options?.trades !== false,
       megas: !!config.options?.megas, // 💎 Mega Evolução liberada nesta partida
       hardcore: config.kind !== 'duel' && !!config.options?.hardcore, // perdeu a equipe = eliminado e perde tudo da partida
-      teams: config.kind !== 'duel' && [2, 3].includes(Number(config.options?.teams)) && players.length >= 3 ? Number(config.options.teams) : 0 // 🤝 v65: Duplas/Trios
+      teams: config.kind !== 'duel' && [2, 3].includes(Number(config.options?.teams)) && players.length >= 3 ? Number(config.options.teams) : 0, // 🤝 v65: Duplas/Trios
+      free: config.kind !== 'duel' && FREE_BUDGETS.includes(Number(config.options?.free)) && rulesId !== 'bossraid' ? Number(config.options.free) : 0 // 🔓 v71: Sem Restrição (orçamento)
     },
     players,
     board: {},
@@ -110,11 +112,16 @@ export function createMatch(config) {
     players.forEach((p, i) => { const sq = Number(config.players[i]?.squad); p.squad = Number.isInteger(sq) ? sq : null; });
     assignSquads(players, state.options.teams);
   }
+  if (freeOn(state)) { // 🔓 v71: todos obedecem; quem está atrás ganha ajuda
+    for (const p of players) p.noRules = true;
+    markUnderdogs(state);
+  }
   setupRules(state, rng); // Battle Royale / Conquista
   if (state.rules === 'bossraid') { startBossRaid(state, rng); state.seed = rng.state; return runBots(state, rng, config.now || 0); } // 🐉 v65
   for (const p of state.players) initMissions(state, p);
   log(state, `🏁 Partida iniciada com ${players.map(p => p.name).join(', ')}. Boa sorte, treinadores!`);
   if (teamsOn(state)) log(state, `🤝 PARTIDA EM ${state.options.teams === 2 ? 'DUPLAS' : 'TRIOS'}: ${squadIds(state).map(sq => `${squadName(sq)} (${squadMembers(state, sq).map(p => p.name).join(' + ')})`).join(' x ')}. O time vence junto!`, 'event');
+  if (freeOn(state)) log(state, `🔓 SEM RESTRIÇÃO (orçamento ${state.options.free}): todos os Pokémon obedecem, o mapa acompanha a força da sala (Nv. médio ${Math.round(freePower(state))}) e os prêmios valem 70%.${players.some(p => p.underdog) ? ` 💪 Ajuda para ${players.filter(p => p.underdog).map(p => p.name).join(', ')}: +1 na captura e +20% de ouro.` : ''}`, 'event');
   if (state.options.hardcore) log(state, '☠️ HARDCORE: quem tiver a equipe toda derrotada está fora da partida e perde tudo o que ganhou nela.', 'bad');
   if (state.options.dailyPokemon) log(state, `⭐ Pokémon do Dia: ${speciesName(state.options.dailyPokemon)} (aparece mais, XP em dobro e shiny 1/64).`);
   // Se o primeiro jogador for CPU, já joga
@@ -830,7 +837,7 @@ function cityAction(state, rng, p, a) {
       state.turnFlags.gym = true;
       startBattle(state, {
         kind: 'gym', pid: p.id, ref: gym.id,
-        foe: { kind: 'npc', name: gym.leader, title: 'Líder', sprite: gym.sprite, prize: gym.prize, team: npcTeam(rng, gym.team) }
+        foe: { kind: 'npc', name: gym.leader, title: 'Líder', sprite: gym.sprite, prize: gym.prize, ...(freeOn(state) ? freeNpcTeam(state, rng, gym.team, 'gym', GYMS.indexOf(gym)) : { team: npcTeam(rng, gym.team) }) }
       });
       state.phase = 'battle';
       return;
@@ -850,7 +857,7 @@ function cityAction(state, rng, p, a) {
         state.turnFlags.gym = true;
         startBattle(state, {
           kind: 'champion', pid: p.id,
-          foe: { kind: 'npc', name: CHAMPION.name, title: CHAMPION.title, sprite: CHAMPION.sprite, prize: CHAMPION.prize, team: npcTeam(rng, CHAMPION.team) }
+          foe: { kind: 'npc', name: CHAMPION.name, title: CHAMPION.title, sprite: CHAMPION.sprite, prize: CHAMPION.prize, ...(freeOn(state) ? freeNpcTeam(state, rng, CHAMPION.team, 'champion') : { team: npcTeam(rng, CHAMPION.team) }) }
         });
         state.phase = 'battle';
         return;
@@ -866,7 +873,7 @@ function startEliteBattle(state, rng, p) {
   const e = ELITE_FOUR[p.eliteStage];
   startBattle(state, {
     kind: 'elite', pid: p.id, ref: p.eliteStage,
-    foe: { kind: 'npc', name: e.name, title: e.title, sprite: e.sprite, prize: 1000 + p.eliteStage * 250, team: npcTeam(rng, e.team) }
+    foe: { kind: 'npc', name: e.name, title: e.title, sprite: e.sprite, prize: 1000 + p.eliteStage * 250, ...(freeOn(state) ? freeNpcTeam(state, rng, e.team, 'elite', p.eliteStage) : { team: npcTeam(rng, e.team) }) }
   });
   state.phase = 'battle';
 }
@@ -1087,7 +1094,7 @@ function wildEncounter(state, rng, p, sp, tier, opts = {}) {
     const rare = weatherRare(state) && rng.chance(weatherRare(state)) ? Math.min(4, tier + 1) : tier;
     const favorTypes = [...(BIOMES[sp.biome]?.spawn || []), ...weatherSpawn(state)];
     if (p.meal?.type) favorTypes.push(p.meal.type, p.meal.type); // 🍛 Curry: mais Pokémon desse tipo
-    mon = rollWild(rng, rare, { dailyPokemon: state.options.dailyPokemon, shinyCharm: !!p.items.shiny_charm, shinyMult: p.meal?.id === 'shiny_cake' ? SHINY_CAKE_MULT : 1, favorTypes }); // v66: pode aparecer de novo a mesma espécie (chance de um com IV melhor)
+    mon = rollWild(rng, rare, { dailyPokemon: state.options.dailyPokemon, shinyCharm: !!p.items.shiny_charm, shinyMult: p.meal?.id === 'shiny_cake' ? SHINY_CAKE_MULT : 1, favorTypes, ...(freeOn(state) ? { levelRange: freeWildRange(state, rare) } : {}) }); // v66: pode aparecer de novo a mesma espécie (chance de um com IV melhor)
     if (p.meal?.id === 'iv_pancake' && mon.iv) { // 🥞 Panqueca: potencial mínimo
       for (const k of ['hp', 'atk', 'spe']) mon.iv[k] = Math.max(IV_PANCAKE_MIN, mon.iv[k] ?? 0);
       mon.iv.def = Math.max(IV_PANCAKE_MIN, defIvOf(mon));
@@ -1134,7 +1141,7 @@ function rollEvoItem(rng, p) {
   return pickEvoItem(rng, [...new Set((p.team || []).flatMap(m => evoItemsFor(m)))]);
 }
 
-function boardEvent(state, rng, p, sp, forceId = null) {
+export function boardEvent(state, rng, p, sp, forceId = null) {
   const t = sp.tier;
   const cards = cardsForTier(t);
   const card = (forceId && cards.find(c => c.id === forceId)) || rng.weighted(cards.map(c => [c, c.weight]));
@@ -1178,7 +1185,7 @@ function boardEvent(state, rng, p, sp, forceId = null) {
       const rocket = card.id === 'rocket_ambush';
       const base = rocket ? ROCKET : rng.pick(ROUTE_TRAINERS);
       const size = rocket ? Math.min(3, 1 + Math.ceil(t / 2)) : rng.int(1, Math.min(3, 1 + Math.floor(t / 2)));
-      const team = routeTeam(rng, t, size, base.favorite);
+      const team = routeTeam(rng, t, size, base.favorite, freeOn(state) ? freeWildRange(state, t) : null);
       const prize = Math.round(team.reduce((a, m) => a + m.lvl, 0) * (rocket ? 20 : 12));
       ev.trainer = { name: base.name, sprite: base.sprite };
       effects.push({ text: `Batalha contra ${base.name} (${size} Pokémon)`, tone: 'battle', icon: '⚔️' });
@@ -1318,8 +1325,14 @@ function boardEvent(state, rng, p, sp, forceId = null) {
       break;
     }
     case 'meowth_thief': {
-      const stealable = Object.keys(p.items).filter(id => p.items[id] > 0 && ITEMS[id] && ITEMS[id].kind !== 'charm' && ITEMS[id].kind !== 'tm');
+      const stealable = Object.keys(p.items).filter(id => p.items[id] > 0 && ITEMS[id] && ITEMS[id].kind !== 'charm' && ITEMS[id].kind !== 'tm' && ITEMS[id].kind !== 'doll');
       if (!stealable.length) { effects.push({ text: 'Mochila vazia — o Meowth saiu de mãos abanando!', tone: 'good' }); break; }
+      if (p.items.poke_doll > 0) { // 🧸 v72: o Poké Doll distrai o ladrão
+        takeItem(p, 'poke_doll', 1);
+        effects.push({ text: '🧸 O Meowth levou o Poké Doll e deixou o resto!', tone: 'good', item: 'poke_doll' });
+        log(state, `🧸 O Poké Doll de ${p.name} distraiu o ladrão — nenhum item roubado.`, 'good');
+        break;
+      }
       const id = rng.pick(stealable);
       takeItem(p, id, 1);
       effects.push({ text: `-1x ${ITEMS[id].name}`, tone: 'bad', item: id });
@@ -1435,8 +1448,8 @@ function grantBadgeReward(state, rng, p) {
   if (mon) deliverCapture(state, p.id, mon, null);
 }
 
-function routeTeam(rng, tier, size, favorite) {
-  const [lo, hi] = WILD_LEVELS[tier];
+function routeTeam(rng, tier, size, favorite, range = null) {
+  const [lo, hi] = range || WILD_LEVELS[tier];
   const pool = speciesByTier(tier);
   const fav = pool.filter(s => s.types.some(t => favorite.includes(t)));
   const team = [];
@@ -1567,7 +1580,8 @@ setBattleEndHandler((state, rng, b, outcome) => {
   const foe = b.sides[1];
   if (r === 'draw') return;
   if (outcome.winner === 0) {
-    const prize = Math.round(foe.prize * (playerCompanionBonus(p0)?.gold || 1));
+    const prize = Math.round(foe.prize * (playerCompanionBonus(p0)?.gold || 1) * (freeOn(state) && p0.underdog ? FREE_UNDERDOG.gold : 1)); // 💪 v71: ajuda para quem está atrás
+    if (freeOn(state) && FREE_PB[b.kind]) { p0.freePb = (p0.freePb || 0) + FREE_PB[b.kind]; log(state, `🗼 +${FREE_PB[b.kind]} PB da Torre para ${p0.name} (Sem Restrição).`, 'good'); }
     p0.gold += prize;
     p0.stats.wins += 1;
     log(state, `🏆 ${p0.name} venceu ${foe.name} e recebeu ${prize} de ouro!`, 'win');

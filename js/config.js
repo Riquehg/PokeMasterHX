@@ -16,6 +16,36 @@ export const CFG = {
 export function setSpritesUrl(url) {
   if (url) CFG.sprites = url.endsWith('/') ? url : url + '/';
 }
+/** 🎞️ v72: endereço dos GIF animados (GIFS_URL na Vercel, ex.: https://usuario.github.io/pmhx-sprites/). */
+export function setGifsUrl(url) {
+  if (url) CFG.gifs = url.endsWith('/') ? url : url + '/';
+}
+const GIF_MISS = new Set(); // GIF que não existe (nesta sessão) → vai direto no PNG
+/**
+ * 🎞️ v72: sprite ANIMADO (GIF) para os lugares grandes — arena da batalha, ficha, captura, casa.
+ * Mesmo nome do PNG do HOME (pokemon/<arquivo>.gif e pokemon/shiny/<arquivo>.gif). Se não existir, cai no PNG.
+ * Nas listas (Coleção, Pokédex, mapa, banco) continua o PNG: leve e parado.
+ */
+export function monAnim(spOrMon, shiny) {
+  const png = monSprite(spOrMon, shiny);
+  if (!CFG.gifs || !png) return png;
+  const id = typeof spOrMon === 'string' ? spOrMon : spOrMon.sp;
+  const isShiny = !!(typeof spOrMon === 'string' ? shiny : spOrMon.shiny);
+  const look = typeof spOrMon === 'string' ? null : { v: spOrMon.v !== undefined ? spOrMon.v : spOrMon.uid ? variantFor(id, spOrMon.uid) : undefined, sex: (spOrMon.gender || (spOrMon.uid ? genderFor(id, spOrMon.uid, getSpecies(id)) : null)) === 'F' ? 'f' : undefined };
+  const first = spriteCandidates(id, isShiny, look)[0];
+  if (!first || !first.startsWith('pokemon/')) return png;
+  const gif = CFG.gifs + first.replace(/\.png$/, '.gif');
+  if (GIF_MISS.has(gif)) return png;
+  return `${gif}#png=${encodeURIComponent(png)}`;
+}
+/** GIF que falhou: lembra e troca pelo PNG (que tem as reservas de sempre). */
+function tryGifFallback(img) {
+  const m = /#png=(.+)$/.exec(img.src || '');
+  if (!m) return false;
+  GIF_MISS.add(img.src.split('#')[0]);
+  img.src = decodeURIComponent(m[1]);
+  return true;
+}
 
 const pad = n => String(n).padStart(3, '0');
 
@@ -206,6 +236,7 @@ if (typeof window !== 'undefined') {
       const it = m && Object.values(ITEMS).find(x => x.emoji && x.image === decodeURIComponent(m[1]));
       if (it) { el.dataset.emojiFb = '1'; el.src = emojiImg(it.emoji); return; }
     }
+    if (el && el.tagName === 'IMG' && tryGifFallback(el)) return; // 🎞️ v72: GIF que não existe → PNG
     if (el && el.tagName === 'IMG' && trySpriteFallback(el)) return; // sprite de Pokémon: tenta outro formato antes
     if (el && el.tagName === 'IMG' && !el.dataset.fallback) {
       el.dataset.fallback = '1';

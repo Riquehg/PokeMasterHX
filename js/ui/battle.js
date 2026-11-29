@@ -5,7 +5,7 @@ import { getSpecies } from '../../shared/data/pokemon.js';
 import { ITEMS, ballBonusAgainst } from '../../shared/data/items.js';
 import { monView, maxHpOf } from '../../shared/rules/monsters.js';
 import { canUse, badgesNeeded } from '../../shared/rules/helpers.js';
-import { monMoves } from '../../shared/data/moves.js';
+import { monMoves, megaMoveFor, gmaxMoveFor, MOVES } from '../../shared/data/moves.js';
 import { partnerMon } from '../../shared/rules/battle.js';
 import { SQUADS } from '../../shared/rules/teams.js';
 import { STATUS, CAPTURE_TARGET, captureMath, captureProb, LEGEND_CAPTURE, megaBlock, gmaxBlock, legendCapBlocked, LEGEND_MATCH_LIMIT, gearOf, abilityImmune } from '../../shared/rules/battle.js';
@@ -14,7 +14,7 @@ import { gmaxFor, BAND_ID } from '../../shared/data/gmax.js';
 import { bestAttack, against, effectivenessLabel, TYPE_COLORS } from '../../shared/rules/types.js';
 import { whoMustAct } from '../../shared/engine.js';
 import { esc, hpClass } from './dom.js';
-import { monSprite, itemUrl, leaderUrl, typeLabel, moveIcon, typeIcon, avatarUrl } from '../config.js';
+import { monSprite, monAnim, itemUrl, leaderUrl, typeLabel, moveIcon, typeIcon, avatarUrl } from '../config.js';
 import { typeChips, edgeBadge, foeIntelHtml , moveFxChips } from './common.js';
 import { canTransform } from '../../shared/rules/monsters.js';
 import { ABILITIES, abilityOf } from '../../shared/data/battlegear.js';
@@ -35,7 +35,8 @@ export function captureChance(state, ballId) {
   const wild = b.sides[1].team[0];
   const me = sideTeam(state, b.sides[0])[b.sides[0].active];
   if (ITEMS[ballId]?.bonus >= 99) return 1;
-  return captureProb(captureMath(wild, me, ballId, b.sides[1].status?.[wild.uid]));
+  const pl = state.players.find(x => x.id === b.sides[0].pid);
+  return captureProb(captureMath(wild, me, ballId, b.sides[1].status?.[wild.uid], state.options?.free && pl?.underdog ? 1 : 0)); // 💪 v71
 }
 
 function hpBox(state, side, mon, cls, vs = null, viewer = null) {
@@ -131,14 +132,14 @@ export function battleHtml(state, vid, ui = {}, canAct = true) {
       ${foe.kind === 'npc' && foe.sprite ? `<img class="foe-trainer" src="${leaderUrl(foe.sprite)}" alt="${esc(foe.name)}">` : ''}
       <div class="platform foe"></div><div class="platform me"></div>
       ${foeMon.aura ? `<div class="aura-fx foe aura-${esc(foeMon.aura)}"></div>` : ''}${myMon.aura ? `<div class="aura-fx me aura-${esc(myMon.aura)}"></div>` : ''}
-      <img class="mon-sprite foe ${foeMon.shiny ? 'shiny' : ''} ${foeMon.raid ? 'raid-boss' : ''} ${foeMon.mega ? 'mega' : ''} ${getSpecies(foeMon.sp)?.gmaxOf ? 'gmax' : ''} ${foeMon.aura ? 'aura-' + esc(foeMon.aura) : ''}" data-uid="${esc(foeMon.uid)}" src="${monSprite(foeMon)}" alt="${esc(getSpecies(foeMon.sp).name)}">
-      <img class="mon-sprite me ${myMon.shiny ? 'shiny' : ''} ${myMon.mega ? 'mega' : ''} ${getSpecies(myMon.sp)?.gmaxOf ? 'gmax' : ''} ${myMon.aura ? 'aura-' + esc(myMon.aura) : ''}" data-uid="${esc(myMon.uid)}" src="${monSprite(myMon)}" alt="${esc(getSpecies(myMon.sp).name)}">
+      <img class="mon-sprite foe ${foeMon.shiny ? 'shiny' : ''} ${foeMon.raid ? 'raid-boss' : ''} ${foeMon.mega ? 'mega' : ''} ${getSpecies(foeMon.sp)?.gmaxOf ? 'gmax' : ''} ${foeMon.aura ? 'aura-' + esc(foeMon.aura) : ''}" data-uid="${esc(foeMon.uid)}" src="${monAnim(foeMon)}" alt="${esc(getSpecies(foeMon.sp).name)}">
+      <img class="mon-sprite me ${myMon.shiny ? 'shiny' : ''} ${myMon.mega ? 'mega' : ''} ${getSpecies(myMon.sp)?.gmaxOf ? 'gmax' : ''} ${myMon.aura ? 'aura-' + esc(myMon.aura) : ''}" data-uid="${esc(myMon.uid)}" src="${monAnim(myMon)}" alt="${esc(getSpecies(myMon.sp).name)}">
       ${(() => { // 🤝 v70: parceiro da batalha em dupla, atrás do seu Pokémon
         const pm = partnerMon(state), pt = b.partner;
         if (!pm || !pt || pt.gone || pm.hp <= 0) return '';
         const r = Math.max(0, pm.hp) / (maxHpOf(pm) || 1);
         const col = SQUADS[pt.squad]?.color || '#6cf';
-        return `<img class="mon-sprite partner ${pm.shiny ? 'shiny' : ''}" data-uid="${esc(pm.uid)}" src="${monSprite(pm)}" alt="">
+        return `<img class="mon-sprite partner ${pm.shiny ? 'shiny' : ''}" data-uid="${esc(pm.uid)}" src="${monAnim(pm)}" alt="">
           <div class="duo-tag" style="--sq:${col}"><b>🤝 ${esc(pt.name)}</b><span>${esc(getSpecies(pm.sp).name)} Nv.${pm.lvl}</span><div class="hp ${hpClass(r)}" data-duo="${esc(pm.uid)}"><i style="width:${(r * 100).toFixed(1)}%"></i></div></div>`;
       })()}
       ${hpBox(state, foe, foeMon, 'foe', null, vp)}
@@ -164,7 +165,7 @@ export function battleHtml(state, vid, ui = {}, canAct = true) {
         : mult === 0 ? '<span class="mv-tag bad">Não afeta</span>' : mult >= 2 ? `<span class="mv-tag good">Super efetivo x${mult}</span>` : mult < 1 ? `<span class="mv-tag bad">Pouco efetivo x${mult}</span>` : '<span class="mv-tag">Normal</span>';
       // 🎨 v70: nome em cima, ícone grande no meio (o golpe da Mega vai para o espaço especial da direita)
       return { mega: !!m.mega, html: `<button class="btn move-btn mv-card ${m.mega ? 'mv-special' : ''}" style="--tc:${TYPE_COLORS[m.type]}" data-act="b-attack" data-slot="${i}" title="${esc(banned ? '🎀 Faixa Escolhida: só golpes de ataque' : m.desc)}" ${banned ? 'disabled' : ''}>
-        <span class="mv-name">${esc(m.name)}${m.mega ? ' <b class="mv-mega" title="Golpe da Mega: só na forma Mega">💎</b>' : ''}</span>
+        <span class="mv-name">${esc(m.name)}${m.gmax ? ' <b class="mv-mega" title="Golpe G-Max: só enquanto durar o Gigantamax">🔴</b>' : m.mega ? ' <b class="mv-mega" title="Golpe da Mega: só na forma Mega">💎</b>' : ''}</span>
         <span class="mv-big">${moveIcon(m) || typeIcon(m.type) || `<i>${TYPE_EMOJI[m.type] || '💥'}</i>`}</span>
         <span class="mv-meta">${esc(typeLabel(m.type))}${dmg ? ` · poder ${Math.round((m.power || 1) * (stab ? 1.2 : 1) * 100)}%` : ''}${m.miss ? ` · erra no 🎲${m.miss === 1 ? '1' : `1–${m.miss}`}` : ''}</span>
         <span class="mv-foot">${tag}${dmg ? moveFxChips(m) : ''}</span></button>` };
@@ -190,7 +191,17 @@ export function battleHtml(state, vid, ui = {}, canAct = true) {
       ? `<button class="btn gmax-btn mv-power" data-act="b-gmax" ${!gmaxBlock(state, mySi) ? '' : 'disabled'} title="Não gasta a rodada · dura 3 rodadas · 1 Mega OU Gigantamax por batalha"><img src="${itemUrl(BAND_ID)}" alt=""><b>GMAX</b><span>${esc(gmaxInfo.name)}</span></button>`
       : myMon.gmaxLeft ? `<div class="mv-power done gmax">🔴<b>Gmax</b><span>${myMon.gmaxLeft} rodada${myMon.gmaxLeft > 1 ? 's' : ''}</span></div>` : '';
     const power = megaBar || gmaxBar ? `<div class="mv-side left">${megaBar}${gmaxBar}</div>` : '';
-    controls = `<div class="mv-band ${power ? 'has-l' : ''} ${specialMove ? 'has-r' : ''}">${power}<div class="move-grid">${normalMoves}</div>${specialMove ? `<div class="mv-side right">${specialMove}</div>` : ''}</div>
+    // 🔒 v70b: antes de evoluir, o espaço da direita mostra o golpe novo que a Mega / o Gigantamax vai liberar
+    const nextMove = specialMove ? null : (() => {
+      if (megaBar && megaInfo && !me.megaUsed) { const known = new Set(monMoves(myMon).map(x => x.id)); const id = (megaMoveFor(megaInfo.sp) || []).find(x => MOVES[x] && !known.has(x)); return id ? { m: MOVES[id], why: 'Mega' } : null; }
+      if (gmaxBar && gmaxInfo && !me.megaUsed) { const g = gmaxMoveFor(myMon.sp); return g ? { m: g, why: 'Gigantamax' } : null; }
+      return null;
+    })();
+    const preview = nextMove ? `<button class="btn move-btn mv-card mv-special mv-locked" style="--tc:${TYPE_COLORS[nextMove.m.type]}" disabled title="Liberado depois do ${nextMove.why}: ${esc(nextMove.m.desc || '')}">
+        <span class="mv-name">${esc(nextMove.m.name)}</span><span class="mv-big">${moveIcon(nextMove.m) || typeIcon(nextMove.m.type) || `<i>${TYPE_EMOJI[nextMove.m.type] || '💥'}</i>`}</span>
+        <span class="mv-meta">🔒 depois do ${nextMove.why}</span></button>` : '';
+    const right = specialMove || preview;
+    controls = `<div class="mv-band ${power ? 'has-l' : ''} ${right ? 'has-r' : ''}">${power}<div class="move-grid">${normalMoves}</div>${right ? `<div class="mv-side right">${right}</div>` : ''}</div>
       ${benchRow(myTeam, me.active, p, foeMon)}${formBar}<div class="battle-actions">
         <button class="btn purple" data-act="b-sub" data-sub="item" ${items.length ? '' : 'disabled'}><img class="ba-ic" src="${itemUrl('potion')}" alt="">Itens</button>
         <button class="btn green" data-act="b-sub" data-sub="ball" ${b.kind === 'wild' && balls.length && !foeMon.megaBoss && !foeMon.gmaxBoss && !legendCapBlocked(p, foeMon) ? '' : 'disabled'} ${foeMon.megaBoss || foeMon.gmaxBoss ? 'title="Energia Mega/Gigantamax: não dá para capturar — vença para ganhar prêmios"' : legendCapBlocked(p, foeMon) ? `title="Você já capturou ${LEGEND_MATCH_LIMIT} lendários das casas Amarelas nesta partida"` : ''} ${b.kind === 'raid' ? 'title="Na Raid, vença primeiro: a captura é automática no fim"' : ''}><img class="ba-ic" src="${itemUrl('poke_ball')}" alt="">Capturar</button>
@@ -521,7 +532,7 @@ export async function playBattleFx(fxList) {
         setTimeout(() => orb.remove(), 1600);
         await wait(700);
         el.classList.remove('morph'); void el.offsetWidth; el.classList.add('morph', 'mega');
-        el.src = monSprite({ sp: f.to, shiny: el.classList.contains('shiny') });
+        el.src = monAnim({ sp: f.to, shiny: el.classList.contains('shiny') });
       }
       float(arena, el, '💎 MEGA!', 'heal');
       setHp(box(f.uid), f.hpAfter, f.maxHp);
@@ -531,14 +542,14 @@ export async function playBattleFx(fxList) {
       if (el) {
         if (f.k === 'gmax') { const C = center(arena, el); const orb = document.createElement('div'); orb.className = 'fx-gmax'; orb.style.cssText = `left:${C.x}px;top:${C.y}px`; arena.appendChild(orb); setTimeout(() => orb.remove(), 1600); await wait(700); }
         el.classList.remove('morph'); void el.offsetWidth; el.classList.add('morph'); el.classList.toggle('gmax', f.k === 'gmax');
-        el.src = monSprite({ sp: f.to, shiny: el.classList.contains('shiny') });
+        el.src = monAnim({ sp: f.to, shiny: el.classList.contains('shiny') });
       }
       float(arena, el, f.k === 'gmax' ? '🔴 GIGANTAMAX!' : '↩️', 'heal');
       setHp(box(f.uid), f.hpAfter, f.maxHp);
       await wait(f.k === 'gmax' ? 900 : 600);
     } else if (f.k === 'transform') {
       const el = sprite(f.uid);
-      if (el) { el.classList.remove('morph'); void el.offsetWidth; el.classList.add('morph'); el.src = monSprite({ sp: f.to, shiny: el.classList.contains('shiny') }); }
+      if (el) { el.classList.remove('morph'); void el.offsetWidth; el.classList.add('morph'); el.src = monAnim({ sp: f.to, shiny: el.classList.contains('shiny') }); }
       float(arena, el, f.reset ? '↩️' : '🧬', 'heal');
       setHp(box(f.uid), f.hpAfter, f.maxHp);
       await wait(700);
