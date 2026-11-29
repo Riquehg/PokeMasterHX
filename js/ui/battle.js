@@ -85,18 +85,22 @@ function spectatorHtml(state, b) {
 let auraRO = null;
 export function syncAuras(arena) {
   if (!arena) return;
+  // 🎨 v72c: a aura cobre a área DESENHADA do sprite (GIF fica no tamanho original e no chão; PNG ocupa a caixa)
   const place = () => {
-    const ar = arena.getBoundingClientRect();
     for (const side of ['me', 'foe']) {
       const fx = arena.querySelector(`.aura-fx.${side}`), sp = arena.querySelector(`.mon-sprite.${side}`);
       if (!fx || !sp || !sp.offsetWidth) continue;
-      // offsetLeft/Top ignoram a animação (transform) do sprite: a aura fica parada no centro dele
-      const w = sp.offsetWidth, h = sp.offsetHeight, size = Math.max(w, h) * 1.32;
-      fx.style.left = `${sp.offsetLeft + w / 2 - size / 2}px`;
-      fx.style.top = `${sp.offsetTop + h / 2 - size / 2}px`;
+      const w = sp.offsetWidth, h = sp.offsetHeight;
+      const nw = sp.naturalWidth || w, nh = sp.naturalHeight || h;
+      const gif = /\.gif(#|$)/.test(sp.src || '');
+      const k = gif ? Math.min(1, w / nw, h / nh) : Math.min(w / nw, h / nh);
+      const rw = nw * k, rh = nh * k;
+      const top = gif ? h - rh : (h - rh) / 2; // GIF apoiado no chão; PNG centralizado
+      fx.style.left = `${sp.offsetLeft + (w - rw) / 2}px`;
+      fx.style.top = `${sp.offsetTop + top}px`;
       fx.style.right = fx.style.bottom = 'auto';
-      fx.style.width = fx.style.height = `${size}px`;
-      if (!ar.width) break;
+      fx.style.width = `${rw}px`; fx.style.height = `${rh}px`;
+      if (!sp.complete) sp.addEventListener('load', place, { once: true });
     }
   };
   place();

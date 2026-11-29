@@ -1678,7 +1678,7 @@ test('🏟️ v62: cada mapa tem os próprios líderes de ginásio (Kanto volta 
   const { GYMS } = await import('../shared/data/trainers.js');
   useMap('theme:vulcanica');
   assert.deepEqual(GYMS.map(g => g.leader), ['Roark', 'Crasher Wake', 'Volkner', 'Gardenia', 'Maylene', 'Fantina']);
-  assert.equal(GYMS[5].type, 'ghost'); assert.equal(GYMS[0].sprite, 'trainers/roark.png');
+  assert.equal(GYMS[5].type, 'ghost'); assert.equal(GYMS[0].sprite, 'leaders/roark.png'); // líderes regionais ficam em leaders/ (escolha do usuário)
   for (const g of GYMS) for (const [id] of g.team) assert.ok(SPECIES[id], id);
   useMap('kanto');
   assert.deepEqual(GYMS.map(g => g.leader), ['Brock', 'Misty', 'Lt. Surge', 'Erika', 'Blaine', 'Koga']);
