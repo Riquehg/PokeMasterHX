@@ -160,12 +160,13 @@ test('modo Coleção: leva até 6 da conta, com limite de nível', async () => {
   const s = (await matchOp(db, ash, { op: 'start', matchId: match.id })).match.state;
   const team = s.players.find(p => p.id === ash.id).team;
   // Dragonite (T4) e Pikachu (T3) precisam de insígnias: o inicial entra na frente para dar para lutar
-  assert.deepEqual(team.map(m => m.sp), ['bulbasaur', 'dragonite', 'pikachu']);
-  assert.equal(team[0].starter, true);
+  // v73: sem inicial extra — o de menor exigência (Pikachu) vira o líder e obedece só nesta partida
+  assert.deepEqual(team.map(m => m.sp), ['pikachu', 'dragonite']);
+  assert.ok(!team.some(m => m.starter));
+  assert.equal(team[0].lead, true); assert.equal(badgesNeeded(team[0]), 0);
   assert.equal(team[1].lvl, 35, 'limite de nível aplicado');
   assert.equal(team[1].uid, 'v1', 'mantém o uid para sincronizar de volta');
   assert.equal(badgesNeeded(team[1]), 2);
-  assert.equal(badgesNeeded(team[2]), 1);
   assert.equal(s.players.find(p => p.id === gary.id).team[0].lvl, 5, 'quem não escolheu usa o inicial');
 });
 

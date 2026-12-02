@@ -1,5 +1,5 @@
 // 🌿 v50 — Zona Safári (servidor). Sessão guardada em profile.stats.safari; tudo sorteado aqui (RNG com semente + contador).
-import { SAFARI_PRICE, SAFARI_DAILY, SAFARI_BALLS, SAFARI_STEPS, SAFARI_ENCOUNTER, SAFARI_SHINY_MULT, SAFARI_LEVELS, RARITY, ROCK, BAIT, MOOD_TURNS, SAFARI_ZONES, brtDaySafari } from '../../shared/data/safari.js';
+import { SAFARI_PRICE, SAFARI_DAILY, SAFARI_BALLS, SAFARI_STEPS, SAFARI_ENCOUNTER, SAFARI_SHINY_MULT, SAFARI_LEVELS, RARITY, ROCK, BAIT, MOOD_TURNS, SAFARI_ZONES, brtDaySafari, safariPool } from '../../shared/data/safari.js';
 import { createRng, randomSeed } from '../../shared/rules/rng.js';
 import { createMon, BASE_SHINY_RATE } from '../../shared/rules/monsters.js';
 import { getSpecies } from '../../shared/data/pokemon.js';
@@ -24,9 +24,13 @@ const fleeChance = e => Math.min(0.95, RARITY[e.rarity].flee * (e.mood === 'rock
 const rngOf = s => { s.n = (s.n || 0) + 1; return createRng((s.seed + s.n * 7919) >>> 0); };
 const name = e => `${getSpecies(e.mon.sp).name}${e.mon.shiny ? ' ✨' : ''}`;
 
-function pickEncounter(rng, zone) {
-  const pool = SAFARI_ZONES[zone].pool.filter(([sp]) => getSpecies(sp));
+function pickEncounter(rng, zone, s = {}) {
+  // 🔄 v73: Pokémon do dia (sorteio diário por zona) e sem repetir os últimos 3 encontros
+  const all = safariPool(zone, s.day).filter(([sp]) => getSpecies(sp));
+  const fresh = all.filter(([sp]) => !(s.recent || []).includes(sp));
+  const pool = fresh.length >= 3 ? fresh : all;
   const [sp, rarity] = rng.weighted(pool.map(e => [e, e[2]]));
+  s.recent = [...(s.recent || []), sp].slice(-3);
   const lvl = rng.int(SAFARI_LEVELS[0], SAFARI_LEVELS[1]);
   const mon = createMon(rng, sp, lvl, { shiny: rng.chance(BASE_SHINY_RATE * SAFARI_SHINY_MULT) });
   return { mon, rarity };
@@ -64,7 +68,7 @@ export async function safariOp(db, user, body) {
         const u = st.safariDay === day ? st.safariCount || 0 : 0;
         if (u >= SAFARI_DAILY) bad('Limite de entradas de hoje.');
         st.safariDay = day; st.safariCount = u + 1;
-        st.safari = { zone, balls: SAFARI_BALLS, steps: SAFARI_STEPS, seed: randomSeed(), n: 0, enc: null, caught: [], log: [`${SAFARI_ZONES[zone].icon} Bem-vindo à Zona Safári — ${SAFARI_ZONES[zone].name}! Você tem ${SAFARI_BALLS} Safari Balls e ${SAFARI_STEPS} passos.`] };
+        st.safari = { zone, day: brtDaySafari(), recent: [], balls: SAFARI_BALLS, steps: SAFARI_STEPS, seed: randomSeed(), n: 0, enc: null, caught: [], log: [`${SAFARI_ZONES[zone].icon} Bem-vindo à Zona Safári — ${SAFARI_ZONES[zone].name}! Você tem ${SAFARI_BALLS} Safari Balls e ${SAFARI_STEPS} passos.`] };
         return { stats: st };
       });
       return view(prof.stats, prof);
@@ -85,7 +89,7 @@ export async function safariOp(db, user, body) {
       if (s.enc) bad('Tem um Pokémon na sua frente!');
       if (s.steps <= 0) bad('Acabaram os passos.');
       s.steps--;
-      if (rng.chance(SAFARI_ENCOUNTER)) { s.enc = pickEncounter(rng, s.zone); s.log.push(`🌿 Um ${name(s.enc)} (Nv. ${s.enc.mon.lvl}) apareceu! — ${RARITY[s.enc.rarity].name}`); }
+      if (rng.chance(SAFARI_ENCOUNTER)) { s.enc = pickEncounter(rng, s.zone, s); s.log.push(`🌿 Um ${name(s.enc)} (Nv. ${s.enc.mon.lvl}) apareceu! — ${RARITY[s.enc.rarity].name}`); }
       else s.log.push(rng.pick(['👣 Nada por aqui...', '👣 Só o vento na grama.', '👣 Pegadas... mas nada.', '👣 Um barulho longe.']));
     } else {
       const e = s.enc;

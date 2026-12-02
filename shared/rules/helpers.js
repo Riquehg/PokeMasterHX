@@ -122,7 +122,7 @@ export function clone(obj) {
 export const BADGES_TO_USE = { 3: 1, 4: 2, 5: 3 };
 
 export function badgesNeeded(mon) {
-  if (!mon || mon.starter || mon.trust) return 0; // inicial e quem foi capturado na Bola da Confiança obedecem sempre
+  if (!mon || mon.starter || mon.trust || mon.lead) return 0; // v73: lead = líder do time da Coleção (só na partida) // inicial e quem foi capturado na Bola da Confiança obedecem sempre
   return BADGES_TO_USE[capTierOf(mon)] || 0;
 }
 

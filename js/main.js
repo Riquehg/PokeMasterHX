@@ -12,6 +12,7 @@ import { cupScreen } from './ui/tournament.js';
 import { initInstall } from './ui/install.js';
 import { showWall } from './ui/wall.js';
 import { initPvp } from './ui/pvp.js';
+import { initInvites } from './ui/invites.js';
 import { installSpriteFallback } from './config.js';
 import { setCustomMaps } from '../shared/data/board.js';
 
@@ -37,6 +38,7 @@ const ctx = {
   }
 };
 initPvp(ctx);
+initInvites(ctx); // 📨 v73
 
 function fresh() {
   if (typeof cleanup === 'function') cleanup();

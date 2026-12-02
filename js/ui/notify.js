@@ -4,6 +4,7 @@ import { monSprite, avatarUrl } from '../config.js';
 import { net, api } from '../api.js';
 import { confetti } from './fx.js';
 import { duelCallBanner } from './pvp.js';
+import { inviteBanner } from './invites.js';
 import { getSpecies } from '../../shared/data/pokemon.js';
 
 let lastId = null;
@@ -37,6 +38,12 @@ export function showAnnouncement(a, force = false) {
 
 /** Banner no topo da tela (some sozinho). */
 export function showFeedBanner(ev) {
+  if (ev.kind === 'invite') { // 📨 v73: convite (só aparece para quem foi convidado)
+    let cb = document.getElementById('duel-calls');
+    if (!cb) { cb = document.createElement('div'); cb.id = 'duel-calls'; document.body.appendChild(cb); }
+    inviteBanner(ev, cb);
+    return;
+  }
   if (ev.kind === 'duel_call') { // ⚔️ v69: chamado de Duelo PVP — no canto, com botão de aceitar
     let cb = document.getElementById('duel-calls');
     if (!cb) { cb = document.createElement('div'); cb.id = 'duel-calls'; document.body.appendChild(cb); }
@@ -62,6 +69,7 @@ async function poll() {
     const list = [...events].sort((a, b) => a.id - b.id);
     if (lastId === null) { // primeira leitura: só marca até onde já foi
       lastId = list.length ? list[list.length - 1].id : 0;
+      for (const ev of list) if (ev.kind === 'invite' && ev.data?.until > Date.now()) showFeedBanner(ev); // 📨 v73: convite que chegou com o app fechado
       return;
     }
     for (const ev of list) {

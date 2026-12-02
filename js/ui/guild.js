@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { esc, toast, openModal, setModalBody, bindActions } from './dom.js';
 import { avatarUrl } from '../config.js';
 import { GUILD_POINTS } from '../../shared/data/guilds.js';
+import { openInvitePicker } from './invites.js';
 
 export async function openGuild(profile, onProfile) {
   let data = null, emblem = null;
@@ -27,6 +28,7 @@ export async function openGuild(profile, onProfile) {
         <h4 style="margin:10px 0 4px">👥 Membros</h4>
         <div class="list">${g.members.map(m => `<div class="list-item"><img class="avatar sm" src="${avatarUrl(m.avatar)}" alt=""><div class="grow"><b>${esc(m.name)}</b>${m.owner ? ' <span class="chip gold">líder</span>' : ''}${m.online ? ' <span class="chip green">online</span>' : ''}
           <div class="tiny muted">semana passada: ${m.last} pts</div></div><b>${m.pts} pts</b>${g.owner === profile?.id && m.id !== profile?.id ? ` <button class="btn sm red" data-act="kick" data-id="${esc(m.id)}" title="Remover">✕</button>` : ''}</div>`).join('')}</div>
+        ${g.members.length < data.max ? '<button class="btn block" data-act="invite" style="margin-top:6px">📨 Convidar amigos para a guilda</button>' : ''}
         ${how}${rankHtml()}
         <button class="btn ghost" data-act="leave" style="margin-top:8px">🚪 Sair da guilda${me?.owner && g.members.length > 1 ? ' (a liderança passa para outro membro)' : ''}</button>`;
     }
@@ -50,7 +52,8 @@ export async function openGuild(profile, onProfile) {
     join: d => run({ op: 'guild_join', id: d.id }),
     leave: () => { if (confirm('Sair da guilda?')) run({ op: 'guild_leave' }); },
     kick: d => { if (confirm('Remover este membro da guilda?')) run({ op: 'guild_kick', userId: d.id }); },
-    claim: () => run({ op: 'guild_claim' })
+    claim: () => run({ op: 'guild_claim' }),
+    invite: () => openInvitePicker('guild') // 📨 v73
   });
   await load();
 }

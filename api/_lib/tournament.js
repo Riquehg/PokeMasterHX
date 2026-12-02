@@ -141,13 +141,14 @@ export async function duelCall(db, user, body, profile) {
   const entry = { id: user.id, name: profile.trainer_name, avatar: profile.avatar || 1, skin: await skinFor(db, profile), teamUids: (body.teamUids || []).map(String).slice(0, 6) };
   if (!(await duelTeam(db, entry))) bad('Sua Coleção está vazia. Capture Pokémon no Treino ou no Online para montar um time.');
   const megas = !!body.megas, until = Date.now() + DUEL_CALL_MS;
+  const to = Array.isArray(body.to) && body.to.length ? body.to.map(String).slice(0, 6) : null; // 📨 v73: duelo só com convidados
   await mutateProfile(db, user.id, cur => ({ stats: { ...(cur.stats || {}), duelCallAt: Date.now() } }));
   const row = await db.insertMatch({
     code: 'P' + Math.random().toString(36).slice(2, 7).toUpperCase(), name: `Duelo PVP de ${profile.trainer_name}`, host_id: user.id, status: 'lobby',
-    is_public: true, has_pin: false, options: { mode: 'duel_call', megas, until, maxPlayers: 1, rating: profile.rating ?? START_RATING }, lobby: [entry], state: null, version: 1
+    is_public: true, has_pin: false, options: { mode: 'duel_call', megas, until, maxPlayers: 1, rating: profile.rating ?? START_RATING, ...(to ? { to } : {}) }, lobby: [entry], state: null, version: 1
   });
   await db.addMember(row.id, user.id);
-  if (db.insertFeed) {
+  if (db.insertFeed && !to) { // convite direto: o aviso vai como 📨 convite (invite.js)
     try {
       await db.insertFeed({ kind: 'duel_call', text: `⚔️ ${profile.trainer_name} está procurando um Duelo PVP${megas ? ' (com 💎 Mega/🔴 Gigantamax)' : ''}! Aceita?`,
         data: { matchId: row.id, uid: user.id, name: profile.trainer_name, avatar: profile.avatar || 1, skin: entry.skin || null, megas, until, rating: profile.rating ?? START_RATING } });
@@ -159,7 +160,7 @@ export async function duelCall(db, user, body, profile) {
 /** Chamados abertos agora (de outros jogadores). */
 export async function duelCalls(db, user) {
   const now = Date.now();
-  const calls = (await db.listOpenMatches()).filter(m => m.options?.mode === 'duel_call' && m.status === 'lobby' && m.options.until > now && m.host_id !== user.id)
+  const calls = (await db.listOpenMatches()).filter(m => m.options?.mode === 'duel_call' && m.status === 'lobby' && m.options.until > now && m.host_id !== user.id && (!m.options.to || m.options.to.includes(user.id)))
     .map(m => ({ matchId: m.id, name: m.lobby?.[0]?.name || '?', avatar: m.lobby?.[0]?.avatar || 1, skin: m.lobby?.[0]?.skin || null, megas: !!m.options.megas, until: m.options.until, rating: m.options.rating ?? START_RATING }));
   return { calls };
 }
@@ -169,6 +170,7 @@ export async function duelAccept(db, user, body, profile) {
   const q = await db.getMatch(String(body.matchId || ''));
   if (!q || q.options?.mode !== 'duel_call') notFound('Esse chamado não existe mais.');
   if (q.host_id === user.id) bad('Esse chamado é seu.');
+  if (q.options.to && !q.options.to.includes(user.id)) bad('Esse desafio é para outra pessoa.');
   if (q.status !== 'lobby' || !(q.options.until > Date.now())) bad('Alguém já aceitou ou o chamado expirou.');
   const mine = await db.myMatches(user.id);
   if (mine.some(m => m.options?.mode === 'duel' && m.status === 'playing')) bad('Você já está num duelo.');

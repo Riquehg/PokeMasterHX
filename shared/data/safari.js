@@ -1,3 +1,4 @@
+import { SPECIES_LIST, STARTERS } from './pokemon.js';
 // 🌿 v50 — Zona Safári: modo de captura pago com ouro (sem batalha). Andar → encontro → 🥎 Safari Ball / 🍓 Isca / 🪨 Pedra / 🏃 Fugir.
 // Termina quando acabam as bolas ou os passos. Pokémon raros e regionais por zona; shiny ×2.
 export const SAFARI_PRICE = 3000;      // 🪙 por entrada
@@ -33,3 +34,51 @@ export const SAFARI_ZONES = {
     ['onix', 'u', 5], ['rockruff', 'u', 4], ['axew', 'r', 1.6], ['larvitar', 'r', 1.2], ['bagon', 'r', 1.2], ['gible', 'r', 1], ['deino', 'v', 0.5], ['jangmo_o', 'v', 0.5]] }
 };
 export const brtDaySafari = (ms = Date.now()) => new Date(ms - 3 * 3600000).toISOString().slice(0, 10);
+
+// 🔄 v73: Pokémon do dia — cada zona sorteia (pelo dia de Brasília) espécies novas entre todas as da Pokédex
+// que combinam com o lugar (tipo principal), só a 1ª forma da evolução e sem lendários/míticos.
+// Os da lista clássica acima continuam podendo aparecer (entram no sorteio como os outros).
+export const ZONE_TYPES = {
+  planicie: ['normal', 'ground', 'grass', 'electric', 'fairy'],
+  lago: ['water', 'ice'],
+  floresta: ['bug', 'grass', 'poison', 'fairy', 'dark'],
+  montanha: ['rock', 'ground', 'steel', 'fighting', 'dragon', 'fire']
+};
+const R_BY_TIER = { 1: ['c', 9], 2: ['u', 5], 3: ['r', 2], 4: ['v', 0.6] };
+export const SAFARI_QUOTA = { c: 6, u: 5, r: 3, v: 2 };
+let EVOLVED = null;
+const evolvedSet = () => {
+  if (EVOLVED) return EVOLVED;
+  EVOLVED = new Set();
+  for (const s of SPECIES_LIST) {
+    for (const e of s.evos || []) if (e?.to) EVOLVED.add(e.to);
+    for (const t of [].concat(s.evolvesTo || [])) if (typeof t === 'string') EVOLVED.add(t); else if (t?.to) EVOLVED.add(t.to);
+  }
+  return EVOLVED;
+};
+const hashStr = str => { let h = 2166136261; for (const c of str) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+// fora do sorteio: Paradoxos, Ultra Bestas e especiais (aparecem em outros lugares)
+const SAFARI_BAN = new Set(['great_tusk', 'scream_tail', 'brute_bonnet', 'flutter_mane', 'slither_wing', 'sandy_shocks', 'roaring_moon', 'walking_wake', 'gouging_fire', 'raging_bolt',
+  'ursaluna_bloodmoon', 'nihilego', 'buzzwole', 'pheromosa', 'xurkitree', 'celesteela', 'kartana', 'guzzlord', 'poipole', 'naganadel', 'stakataka', 'blacephalon', 'type_null', 'cosmog', 'meltan']);
+const banned = s => SAFARI_BAN.has(s.id) || s.id.startsWith('iron_') || (STARTERS || []).includes(s.id);
+const POOL_CACHE = new Map();
+export function safariPool(zone, day = brtDaySafari()) {
+  const key = `${zone}|${day}`;
+  if (POOL_CACHE.has(key)) return POOL_CACHE.get(key);
+  const types = ZONE_TYPES[zone] || ZONE_TYPES.planicie;
+  const classic = new Set((SAFARI_ZONES[zone]?.pool || []).map(e => e[0]));
+  const cand = SPECIES_LIST.filter(s => !s.legendary && !s.mythical && s.tier >= 1 && s.tier <= 4 && types.includes(s.types?.[0])
+    && ((!evolvedSet().has(s.id) && !evolvedSet().has(s.id.replace(/_(alola|galar|hisui|paldea).*$/, ''))) || classic.has(s.id)) && !s.megaBase && !s.gmaxOf && !banned(s));
+  let h = hashStr(key);
+  const rnd = n => { h = (Math.imul(h, 1103515245) + 12345) >>> 0; return h % n; };
+  const out = [];
+  for (const [tier, [r, w]] of Object.entries(R_BY_TIER)) {
+    const group = cand.filter(s => s.tier === Number(tier));
+    const take = Math.min(SAFARI_QUOTA[r], group.length);
+    for (let i = 0; i < take; i++) out.push([group.splice(rnd(group.length), 1)[0].id, r, w]);
+  }
+  const pool = out.length >= 6 ? out : (SAFARI_ZONES[zone]?.pool || []);
+  POOL_CACHE.set(key, pool);
+  if (POOL_CACHE.size > 40) POOL_CACHE.delete(POOL_CACHE.keys().next().value);
+  return pool;
+}

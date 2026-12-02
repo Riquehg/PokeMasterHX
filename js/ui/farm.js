@@ -130,7 +130,7 @@ export async function openFarm(ctx, profile, userId = null) {
         ${comp ? `<img class="fm-comp" src="${leaderUrl(comp.sprite)}" alt="${esc(comp.name)}" title="${esc(comp.name)} cuidando da Fazenda">` : '<span class="fm-house-tag">vazia</span>'}</div>` : ''}
       ${placeMons().map(({ s, x, y }) => { const h = hash(s.uid); const swim = s.biome === 'lago' && ['water', 'ice'].includes(getSpecies(s.sp)?.types?.[0]);
         return `<button class="fm-mon ${sel === s.uid ? 'on' : ''} ${swim ? 'swim' : ''} ${s.shiny ? 'shiny' : ''}" data-act="pick" data-uid="${s.uid}" style="left:${x}%;top:${y}%;z-index:${Math.round(y) + 1};--d:${(h % 5) + 5}s;--dl:-${h % 5}s">
-          <span class="fm-walk"><span class="fm-shadow"></span><img src="${monSprite({ sp: s.sp, shiny: s.shiny })}" alt="">${s.shiny ? '<i class="fm-sparkle">✨</i>' : ''}</span>
+          <span class="fm-walk"><span class="fm-shadow"></span><img src="${monAnim({ sp: s.sp, shiny: s.shiny, uid: s.uid })}" alt="">${s.shiny ? '<i class="fm-sparkle">✨</i>' : ''}</span>
           <span class="fm-h">${heart(s.happy)}</span>${emote(s) ? `<span class="fm-emote">${emote(s)}</span>` : ''}${farm.mine && s.pxp ? `<span class="fm-xp">+${s.pxp}</span>` : ''}</button>`;
       }).join('')}
       ${daypart() === 'night' ? '<div class="fm-stars"></div>' : ''}
@@ -170,7 +170,7 @@ export async function openFarm(ctx, profile, userId = null) {
     const s = farm.slots.find(x => x.uid === sel);
     if (!s) return '';
     const sp = getSpecies(s.sp);
-    return `<div class="fm-panel card"><img src="${monSprite({ sp: s.sp, shiny: s.shiny })}" alt="">
+    return `<div class="fm-panel card"><img src="${monAnim({ sp: s.sp, shiny: s.shiny, uid: s.uid })}" alt="">
       <div class="grow"><b>${esc(nameOf(s))}</b>${genderHtml(s.gender)}${s.shiny ? ' ✨' : ''} <span class="tiny muted">Nv.${s.lvl}${s.lvl >= FARM_MAX_LEVEL ? ' (máx. da Fazenda)' : ''}</span>
         <div class="fm-bar"><i style="width:${s.happy}%"></i></div><div class="tiny muted">${heart(s.happy)} Felicidade ${s.happy}% · produz ${RESOURCES[s.res]?.icon || ''} ${RESOURCES[s.res]?.name || ''}${farm.mine && s.pxp ? ` · +${s.pxp} XP para coletar` : ''}</div>
         ${farm.mine ? `<div class="row" style="gap:4px;margin-top:6px;flex-wrap:wrap">
@@ -491,7 +491,7 @@ export async function openFarm(ctx, profile, userId = null) {
 
   const fmtT = ms => { const m = Math.ceil(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${m} min`; };
   const EGG_COLOR = { 1: '#f39ac2', 2: '#5fd36a', 3: '#4c8ff0', 4: '#ef5050', 5: '#f6d34c' };
-  const parentCard = (m, label) => m ? `<div class="dc-parent"><img src="${monSprite(m)}" alt=""><b>${esc(m.nick || getSpecies(m.sp)?.name)}${genderHtml(m.gender)}</b><span class="tiny muted">${label} · Nv.${m.lvl}</span>
+  const parentCard = (m, label) => m ? `<div class="dc-parent"><img src="${monAnim(m)}" alt=""><b>${esc(m.nick || getSpecies(m.sp)?.name)}${genderHtml(m.gender)}</b><span class="tiny muted">${label} · Nv.${m.lvl}</span>
       <span class="tiny">HP ${m.iv?.hp ?? '?'} · ATQ ${m.iv?.atk ?? '?'} · DEF ${m.iv ? defIvOf(m) : '?'} · VEL ${m.iv?.spe ?? '?'}</span>${m.nature ? `<span class="tiny muted">${esc(natureLabel(m.nature))}</span>` : ''}</div>`
     : `<div class="dc-parent empty">❔<span class="tiny muted">${label}</span></div>`;
   const crecheView = () => {

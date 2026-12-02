@@ -46,6 +46,7 @@ import { openMarket } from './market.js';
 import { openAccountBag, bringItemsPicker, bringSummary } from './bag.js';
 import { ITEMS as ALL_ITEMS, isKeepable } from '../../shared/data/items.js';
 import { openPvp } from './pvp.js';
+import { openInvitePicker } from './invites.js';
 import { promptInstall, isStandalone } from './install.js';
 import { BADGES_TO_USE } from '../../shared/rules/helpers.js';
 import { eloOf } from '../../shared/data/elo.js';
@@ -830,17 +831,18 @@ export async function roomScreen(root, ctx, matchId) {
           ${isHost ? `<div class="row"><button class="btn sm" data-act="bot" ${match.lobby.length >= o.maxPlayers || mode === 'ranked' || mode === 'duel' ? 'disabled' : ''} title="${mode === 'ranked' || mode === 'duel' ? 'Só entre humanos' : ''}">🤖 Adicionar CPU</button>
               <button class="btn primary grow" data-act="start">▶ Iniciar partida</button></div>`
             : `<button class="btn ${mine?.ready ? '' : 'green'}" data-act="ready">${mine?.ready ? 'Cancelar pronto' : '✅ Estou pronto'}</button>`}
+          ${match.lobby.length < (o.maxPlayers || 4) ? '<button class="btn" data-act="invite">📨 Convidar amigos / guilda</button>' : ''}
           <button class="btn ghost" data-act="leave">← Sair da sala</button>
         </div>
         <div class="card col">
           ${TEAM_MODES.includes(mode)
             ? mode === 'collection' ? `<h3>📦 Seu time (até 6 da Coleção)</h3>
-              <p class="tiny muted">${o.free ? `🔓 <b>Sem Restrição</b>: todos obedecem desde o início. O time tem que caber no orçamento de ${o.free} pontos. O mapa acompanha a força da sala e quem está atrás ganha ajuda. Prêmios 70% + PB da Torre por Líder/Elite/Campeão.` : 'O resto da sua Coleção vai para o PC da partida (troque numa cidade). Regra das insígnias vale para todos: Azul precisa de 1, Vermelho de 2 e Amarelo (lendários) de 3 para lutar (Bola da Confiança e inicial obedecem sempre). Se nenhum do seu time obedecer sem insígnias, o inicial escolhido abaixo entra junto.'}</p>
+              <p class="tiny muted">${o.free ? `🔓 <b>Sem Restrição</b>: todos obedecem desde o início. O time tem que caber no orçamento de ${o.free} pontos. O mapa acompanha a força da sala e quem está atrás ganha ajuda. Prêmios 70% + PB da Torre por Líder/Elite/Campeão.` : 'O resto da sua Coleção vai para o PC da partida (troque numa cidade). Regra das insígnias vale para todos: Azul precisa de 1, Vermelho de 2 e Amarelo (lendários) de 3 para lutar (Bola da Confiança e inicial obedecem sempre). Quem leva time da Coleção não ganha inicial novo: se nenhum do time obedecer sem insígnias, o que exige menos obedece nesta partida.'}</p>
               ${teamPicker(profile?.vault, picks, o.levelCap || 0, 'pick', o.free || 0)}
               <div class="bring-gold"><b>🪙 Levar ouro da conta</b> <span class="tiny muted">(você tem ${profile?.gold || 0}; o que sobrar volta no fim)</span>
                 <div class="row" style="gap:4px;margin-top:4px">${[0, 300, 600, 1000, 2000].map(v => `<button class="btn sm ${(mine?.bringGold || 0) === v ? 'primary' : ''}" data-act="bring" data-v="${v}" ${v > (profile?.gold || 0) ? 'disabled' : ''}>${v ? v : 'Nada'}</button>`).join('')}</div></div>
               <div class="bring-gold"><b>🎒 Levar itens da Mochila</b> <span class="tiny muted">${esc(bringSummary(mine?.bringItems))}</span> <button class="btn sm" data-act="bring-items">Escolher</button></div>
-              <h3 style="margin-top:8px">${picks.length ? 'Inicial (entra se precisar)' : 'ou um inicial'}</h3>${starterPicker(mine?.starter)}`
+              ${picks.length ? '' : `<h3 style="margin-top:8px">ou um inicial</h3>${starterPicker(mine?.starter)}`}`
               : `<h3>⚔️ Seu time de batalha (até 6)</h3>
               <p class="tiny muted">Duelos não têm tabuleiro nem insígnias: todos obedecem. Nível limitado a ${o.levelCap || 50}. Se não escolher, vão os 6 mais fortes da Coleção. Kit igual para todos: 2 Poções, 1 Super Poção e 1 Revive.</p>
               ${teamPicker(profile?.vault, picks, o.levelCap || 0)}`
@@ -890,6 +892,7 @@ export async function roomScreen(root, ctx, matchId) {
     squad: d => op({ op: 'squad', target: d.id, squad: d.sq === '' ? null : Number(d.sq) }),
     kick: d => op({ op: 'remove', target: d.id }),
     start: () => op({ op: 'start' }),
+    invite: () => openInvitePicker('room', { matchId }), // 📨 v73
     leave: async () => { await op({ op: 'leave' }); cleanup(); ctx.go('lobby'); }
   });
 

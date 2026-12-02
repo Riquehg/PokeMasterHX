@@ -2804,3 +2804,15 @@ html.lite .feed-banner.shiny-legend, html.lite #pvp-chip .pc-ic { animation: non
   .bench-row { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; margin-top: 8px; }
   .battle-actions .btn { min-height: 40px !important; }
 }
+/* 🎞️ v73: GIF na Fazenda — tamanho original (só diminui se for grande demais), sem pixelar */
+.fm-mon img[src*=".gif"] { width: auto; max-width: clamp(48px, 7vw, 88px); max-height: 88px; image-rendering: auto; }
+.fm-panel > img[src*=".gif"], .dc-parent img[src*=".gif"] { object-fit: scale-down; object-position: 50% 100%; image-rendering: auto; }
+
+/* 📨 v73 — convites */
+.feed-banner.invite { border-left: 4px solid #4fc3f7; }
+.feed-banner.invite .btn.ghost { padding: 2px 8px; }
+.inv-pick { width: 100%; text-align: left; cursor: pointer; }
+.inv-pick.on { outline: 2px solid var(--green, #4caf50); }
+.inv-pick .inv-av { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+.inv-pick .inv-ck { font-size: 18px; margin-left: 6px; }
+#duel-calls .feed-banner.invite { border-color: #4fc3f7; background: linear-gradient(90deg, #0f2433, #10141c); box-shadow: 0 10px 30px rgba(0,0,0,.7), 0 0 24px rgba(79,195,247,.4); }

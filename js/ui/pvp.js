@@ -6,6 +6,7 @@ import { DUEL_LEVEL_CAP } from '../../shared/data/cup.js';
 import { api, net } from '../api.js';
 import { esc, toast, openModal, closeModal, setModalBody, bindActions } from './dom.js';
 import { monSprite, avatarUrl } from '../config.js';
+import { openInvitePicker } from './invites.js';
 
 let ctx = null;
 let calling = null; // { until }
@@ -22,6 +23,7 @@ const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math
 export function initPvp(c) {
   ctx = c;
   window.addEventListener('pmhx-duel-accept', e => acceptCall(e.detail));
+  window.addEventListener('pmhx-duel-invited', e => { if (e.detail?.until) { startCalling(e.detail.until); if (document.getElementById('pvp')) setModalBody('pvp', '<p class="small">📨 Desafio enviado! Pode fechar esta janela — quando o amigo aceitar, o duelo abre sozinho.</p>'); } }); // 📨 v73
   document.addEventListener('visibilitychange', () => { if (!document.hidden && calling) poll(); });
 }
 
@@ -104,7 +106,8 @@ export function openPvp(c, profile) {
       <div class="row wrap" style="gap:6px;margin-top:8px;align-items:center"><span class="small"><b>Regra:</b></span>
         <button class="btn sm ${megas ? '' : 'primary'}" data-act="mg" data-v="0">Sem Mega/Gigantamax</button><button class="btn sm ${megas ? 'primary' : ''}" data-act="mg" data-v="1">💎🔴 Com Mega e Gigantamax</button></div>
       ${calling ? `<div class="pvp-wait"><span class="queue-pulse" style="font-size:28px">⚔️</span><div class="grow"><b>Chamando todos…</b><div class="tiny muted">Pode fechar esta janela e continuar jogando — quando alguém aceitar, o duelo abre sozinho.</div></div><button class="btn sm" data-act="cancel">Cancelar</button></div>`
-        : `<button class="btn primary block" data-act="call" ${vault.length ? '' : 'disabled'} style="margin-top:10px">📣 Chamar todos para um duelo</button>`}
+        : `<button class="btn primary block" data-act="call" ${vault.length ? '' : 'disabled'} style="margin-top:10px">📣 Chamar todos para um duelo</button>
+           <button class="btn block" data-act="invite" ${vault.length ? '' : 'disabled'} style="margin-top:6px">📨 Desafiar um amigo (só ele recebe o aviso)</button>`}
       <h4 style="margin:12px 0 4px">📨 Desafios abertos</h4>${others}`;
   };
   const ov = openModal('pvp', '⚔️ Duelo PVP', view(), { wide: true });
@@ -125,7 +128,8 @@ export function openPvp(c, profile) {
       } catch (e) { toast(e.message, 'bad'); }
     },
     cancel: async () => { await cancelCall(); redraw(); },
-    acc: d => acceptCall(d.id)
+    acc: d => acceptCall(d.id),
+    invite: () => openInvitePicker('duel', { megas, teamUids: picks }) // 📨 v73
   });
 }
 

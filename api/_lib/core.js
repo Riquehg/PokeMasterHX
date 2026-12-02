@@ -1126,7 +1126,7 @@ async function joinRoom(db, user, body) {
   if (row.options?.solo) forbidden('Esta é uma partida de treino privada.');
   if (row.status === 'playing') return joinLate(db, user, row, body);
   if (row.status !== 'lobby') bad('A partida já terminou.');
-  if (row.has_pin) {
+  if (row.has_pin && !(row.options?.invited || []).includes(user.id)) { // 📨 v73: convidado entra sem PIN
     const pin = await db.getSecret(row.id);
     if (String(body.pin || '') !== pin) forbidden('PIN incorreto.');
   }
@@ -1142,7 +1142,7 @@ async function joinRoom(db, user, body) {
 async function joinLate(db, user, row, body) {
   const options = normalizeOptions({}, row.options || {});
   if (!options.lateJoin || !row.state) bad('Esta partida não aceita entrar no meio (Battle Royale, competitivo ou desligado pelo anfitrião).');
-  if (row.has_pin) {
+  if (row.has_pin && !(row.options?.invited || []).includes(user.id)) { // 📨 v73: convidado entra sem PIN
     const pin = await db.getSecret(row.id);
     if (String(body.pin || '') !== pin) forbidden('PIN incorreto.');
   }

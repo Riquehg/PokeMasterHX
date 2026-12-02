@@ -4,7 +4,7 @@ import { esc, toast, openModal, setModalBody, bindActions } from './dom.js';
 import { monSprite, itemUrl } from '../config.js';
 import { caughtBall } from '../owned.js';
 import { getSpecies } from '../../shared/data/pokemon.js';
-import { SAFARI_ZONES, RARITY, SAFARI_BALLS, SAFARI_STEPS } from '../../shared/data/safari.js';
+import { SAFARI_ZONES, RARITY, SAFARI_BALLS, SAFARI_STEPS, safariPool } from '../../shared/data/safari.js';
 import { confetti } from './fx.js';
 
 export async function openSafari(profile, onProfile) {
@@ -18,7 +18,7 @@ export async function openSafari(profile, onProfile) {
       return `<p class="small muted">Pague a entrada com ouro e passeie pela Zona Safári: sem batalha — só você, ${SAFARI_BALLS} Safari Balls e ${SAFARI_STEPS} passos. Jogue 🪨 pedra (mais fácil de capturar, mas ele pode fugir) ou 🍓 isca (ele fica mais, mas é mais difícil). Pokémon raros de cada zona, shiny ×2. O que pegar vai direto para a 📦 Coleção.</p>
         <div class="row" style="gap:8px;flex-wrap:wrap"><span class="chip">🪙 Entrada: <b>${data.price}</b></span><span class="chip">🎟️ Hoje: ${data.usedToday}/${data.daily}</span><span class="chip">Você tem 🪙 <b>${data.gold ?? '?'}</b></span></div>
         <div class="sf-zones">${Object.entries(SAFARI_ZONES).map(([id, z]) => `<button class="sf-zone" data-act="enter" data-z="${id}" style="--bg:${z.bg}" ${left > 0 && (data.gold ?? 0) >= data.price ? '' : 'disabled'}>
-          <span class="sf-zic">${z.icon}</span><b>${esc(z.name)}</b><span class="sf-stars">${z.pool.filter(([sp, r]) => (r === 'r' || r === 'v') && getSpecies(sp)).slice(0, 6).map(([sp]) => `<img src="${monSprite(sp)}" alt="" title="${esc(getSpecies(sp).name)}" loading="lazy">`).join('')}</span><span class="tiny">raros que podem aparecer</span></button>`).join('')}</div>
+          <span class="sf-zic">${z.icon}</span><b>${esc(z.name)}</b><span class="sf-stars">${safariPool(id).filter(([sp, r]) => (r === 'r' || r === 'v') && getSpecies(sp)).slice(0, 6).map(([sp]) => `<img src="${monSprite(sp)}" alt="" title="${esc(getSpecies(sp).name)}" loading="lazy">`).join('')}</span><span class="tiny">raros de hoje · mudam todo dia</span></button>`).join('')}</div>
         ${left <= 0 ? '<p class="small">Você já usou as entradas de hoje. Volte amanhã! 🌙</p>' : ''}`;
     }
     const z = SAFARI_ZONES[s.zone];

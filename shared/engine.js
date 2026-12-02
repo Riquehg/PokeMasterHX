@@ -227,13 +227,15 @@ function newPlayer(rng, cfg, index) {
   for (const m of (Array.isArray(cfg.boxMons) ? cfg.boxMons : []).filter(m => m && SPECIES[m.sp] && !teamUids.has(String(m.uid))).slice(0, MAX_BOX)) {
     cfgBox.push(fromVault(m));
   }
-  // Se nenhum Pokémon trazido obedece sem insígnias, o inicial entra junto (senão o jogador não conseguiria lutar)
-  const needStarter = !cfg.duel && brought.length && !brought.some(m => badgesNeeded(m) === 0);
-  const mon = (!needStarter && brought[0]) || createMon(rng, starter, starterLevel, { shiny: !!cfg.starterShiny, ot: cfg.id, starter: true });
-  if (needStarter) {
-    brought.unshift(mon);
-    if (brought.length > TEAM_SIZE) cfgBox.push(brought.pop());
+  // v73: quem leva time da Coleção NÃO ganha um inicial novo (enchia a Coleção de iniciais).
+  // Se nenhum trazido obedece sem insígnias, o "líder" (o de menor exigência, depois o 1º) obedece nesta partida
+  // (`lead` não vai para a Coleção) — assim o jogador sempre consegue lutar.
+  if (!cfg.duel && brought.length && !brought.some(m => badgesNeeded(m) === 0)) {
+    const lead = [...brought].sort((a, b) => badgesNeeded(a) - badgesNeeded(b))[0];
+    lead.lead = true;
+    brought.splice(brought.indexOf(lead), 1); brought.unshift(lead);
   }
+  const mon = brought[0] || createMon(rng, starter, starterLevel, { shiny: !!cfg.starterShiny, ot: cfg.id, starter: true });
   const p = {
     id: String(cfg.id || `p${index + 1}`),
     name: String(cfg.name || `Treinador ${index + 1}`).slice(0, 24),
