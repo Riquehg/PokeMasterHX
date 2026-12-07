@@ -24,7 +24,7 @@ export function monCost(mon) {
   const sp = getSpecies(mon?.sp);
   if (!sp) return 0;
   const base = sp.mythical ? 75 : sp.legendary ? 70 : TIER_COST[sp.tier] || 4;
-  return base + Math.floor((mon.lvl || 1) / 5) + (mon.gx ? 4 : 0) + (String(mon.held || '').startsWith('ms_') ? 6 : 0);
+  return base + Math.floor((mon.lvl || 1) / 5) + (mon.gx ? 4 : 0) + (String(mon.held || '').startsWith('ms_') ? 6 : 0) + Math.min(10, mon.boost | 0); // ⚡ v75: +1 por nível de Boost
 }
 export const teamCost = mons => (mons || []).reduce((a, m) => a + monCost(m), 0);
 

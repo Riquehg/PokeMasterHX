@@ -3,6 +3,7 @@
 //  - anunciar tira o Pokémon da Coleção do vendedor até vender ou cancelar;
 //  - ofertar reserva o ouro/diamantes/Pokémon de quem oferta até a resposta.
 // As mudanças em dinheiro usam a função atômica wallet_add; a Coleção usa gravação condicional (rev).
+import { cardOf, addCards, removeCards, TCG_MAX_COPIES } from '../../shared/data/tcg.js';
 import { bad, notFound, mutateProfile, collectionMax, releaseLocks } from './core.js';
 import { getSpecies } from '../../shared/data/pokemon.js';
 import { ITEMS, isKeepable, BAG_MAX_PER_ITEM } from '../../shared/data/items.js';
@@ -62,6 +63,17 @@ async function takeMons(db, userId, uids) {
 
 // ---------------------------------------------------------------- 🎒 itens (Mochila da conta)
 const isItemListing = l => l?.mon?.kind === 'item';
+const isCardListing = l => l?.mon?.kind === 'card'; // 🃏 v75: cartas do Álbum
+async function takeCards(db, userId, set, n, qty) {
+  await mutateProfile(db, userId, prof => {
+    const tcg = removeCards(prof.stats?.tcg, set, n, qty);
+    if (!tcg) bad(`Você não tem ${qty}x essa carta no Álbum.`);
+    return { stats: { ...(prof.stats || {}), tcg } };
+  });
+}
+async function giveCards(db, userId, set, n, qty) {
+  await mutateProfile(db, userId, prof => ({ stats: { ...(prof.stats || {}), tcg: addCards(prof.stats?.tcg, Array.from({ length: qty }, () => [set, n])) } }));
+}
 async function takeItems(db, userId, id, qty) {
   await mutateProfile(db, userId, prof => {
     const st = { ...(prof.stats || {}) };
@@ -84,6 +96,7 @@ async function giveItems(db, userId, id, qty) {
 /** Entrega o que estava anunciado (Pokémon ou itens). */
 async function deliverListing(db, userId, l) {
   if (isItemListing(l)) return giveItems(db, userId, l.mon.item, l.mon.qty);
+  if (isCardListing(l)) return giveCards(db, userId, l.mon.set, l.mon.n, l.mon.qty);
   return giveMons(db, userId, [l.mon]);
 }
 
@@ -146,8 +159,9 @@ export async function marketOp(db, user, body) {
       let rows = await db.listListings({ status: 'open', tier: body.kind === 'items' ? undefined : tier, shiny: !!body.shiny, sp: body.sp || undefined, limit: 160 });
       const q = String(body.q || '').toLowerCase().trim();
       if (body.kind === 'items') rows = rows.filter(r => String(r.sp).startsWith('item:'));
-      if (body.kind === 'mons') rows = rows.filter(r => !String(r.sp).startsWith('item:'));
-      const label = r => (String(r.sp).startsWith('item:') ? ITEMS[r.mon?.item]?.name || '' : getSpecies(r.sp)?.name || r.sp);
+      if (body.kind === 'cards') rows = rows.filter(r => String(r.sp).startsWith('card:'));
+      if (body.kind === 'mons') rows = rows.filter(r => !String(r.sp).startsWith('item:') && !String(r.sp).startsWith('card:'));
+      const label = r => (String(r.sp).startsWith('item:') ? ITEMS[r.mon?.item]?.name || '' : String(r.sp).startsWith('card:') ? cardOf(r.mon?.set, r.mon?.n)?.name || '' : getSpecies(r.sp)?.name || r.sp);
       if (q) rows = rows.filter(r => label(r).toLowerCase().includes(q) || (r.seller_name || '').toLowerCase().includes(q));
       if (body.sort === 'price') rows.sort((a, b) => (a.price_diamonds * 100 + a.price_gold) - (b.price_diamonds * 100 + b.price_gold));
       if (body.sort === 'level') rows.sort((a, b) => b.lvl - a.lvl);
@@ -206,6 +220,27 @@ export async function marketOp(db, user, body) {
       return { listing: pubListing(row), message: `${qty}x ${ITEMS[id].name} anunciado no Mercado!` };
     }
 
+    case 'create_card': { // 🃏 v75: anunciar cartas do Álbum
+      const set = String(body.set || ''), n = Math.floor(Number(body.n) || 0);
+      const c = cardOf(set, n);
+      if (!c) bad('Carta inválida.');
+      const qty = Math.max(1, Math.min(TCG_MAX_COPIES, Math.floor(Number(body.qty) || 1)));
+      const priceGold = int(body.priceGold), priceDiamonds = int(body.priceDiamonds);
+      const acceptOffers = body.acceptOffers !== false;
+      if (!priceGold && !priceDiamonds && !acceptOffers) bad('Defina um preço ou aceite ofertas.');
+      const open = await db.listListings({ sellerId: user.id, status: ['open', 'locked'] });
+      if (open.length >= MAX_OPEN_LISTINGS) bad(`Você já tem ${MAX_OPEN_LISTINGS} anúncios abertos.`);
+      await takeCards(db, user.id, set, n, qty);
+      let row;
+      try {
+        row = await db.insertListing({
+          seller_id: user.id, seller_name: myName, mon: { kind: 'card', set, n, qty, r: c.r }, sp: `card:${set}:${n}`, tier: 0, lvl: qty, shiny: false,
+          price_gold: priceGold, price_diamonds: priceDiamonds, accept_offers: acceptOffers, status: 'open'
+        });
+      } catch (e) { await giveCards(db, user.id, set, n, qty); throw e; }
+      return { listing: pubListing(row), message: `${qty}x carta ${c.name} anunciada no Mercado!` };
+    }
+
     case 'cancel': {
       const l = await db.getListing(body.listingId);
       if (!l) notFound('Anúncio não encontrado.');
@@ -216,7 +251,7 @@ export async function marketOp(db, user, body) {
       for (const o of await db.listOffers({ listingId: l.id, status: 'pending' })) {
         if (await db.updateOfferIf(o.id, ['pending'], { status: 'declined' })) await refundOffer(db, o);
       }
-      return { ok: true, message: isItemListing(l) ? 'Anúncio cancelado. Os itens voltaram para a sua Mochila.' : 'Anúncio cancelado. O Pokémon voltou para a sua Coleção.' };
+      return { ok: true, message: isCardListing(l) ? 'Anúncio cancelado. As cartas voltaram para o seu Álbum.' : isItemListing(l) ? 'Anúncio cancelado. Os itens voltaram para a sua Mochila.' : 'Anúncio cancelado. O Pokémon voltou para a sua Coleção.' };
     }
 
     case 'buy': {
@@ -224,7 +259,7 @@ export async function marketOp(db, user, body) {
       if (!l || l.status !== 'open') bad('Esse anúncio não está mais disponível.');
       if (l.seller_id === user.id) bad('Você não pode comprar o próprio anúncio.');
       if (!l.price_gold && !l.price_diamonds) bad('Esse anúncio só aceita ofertas.');
-      if (!isItemListing(l)) await vaultRoom(db, user.id, 1);
+      if (!isItemListing(l) && !isCardListing(l)) await vaultRoom(db, user.id, 1);
       const locked = await db.updateListingIf(l.id, ['open'], { status: 'locked', buyer_id: user.id });
       if (!locked) bad('Alguém foi mais rápido! Esse anúncio não está mais disponível.');
       const paid = await db.walletAdd(user.id, -l.price_diamonds, -l.price_gold);
@@ -233,7 +268,7 @@ export async function marketOp(db, user, body) {
         bad(`Saldo insuficiente: precisa de ${l.price_gold} 🪙 e ${l.price_diamonds} 💎.`);
       }
       await settle(db, l, { id: user.id, name: myName }, l.price_gold, l.price_diamonds);
-      return { ok: true, wallet: paid, message: isItemListing(l) ? `Você comprou ${l.mon.qty}x ${ITEMS[l.mon.item]?.name}! Já está na sua 🎒 Mochila.` : `Você comprou ${getSpecies(l.sp)?.name || l.sp}! Ele já está na sua Coleção.` };
+      return { ok: true, wallet: paid, message: isCardListing(l) ? `Você comprou ${l.mon.qty}x ${cardOf(l.mon.set, l.mon.n)?.name}! Já está no seu 🃏 Álbum.` : isItemListing(l) ? `Você comprou ${l.mon.qty}x ${ITEMS[l.mon.item]?.name}! Já está na sua 🎒 Mochila.` : `Você comprou ${getSpecies(l.sp)?.name || l.sp}! Ele já está na sua Coleção.` };
     }
 
     case 'offer': {

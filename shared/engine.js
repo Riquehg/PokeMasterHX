@@ -22,6 +22,8 @@ import {
   GYMS, gymAt, ELITE_FOUR, CHAMPION, ELITE_SPACE, CHAMPION_SPACE, ROUTE_TRAINERS, ROCKET, BADGES_TO_LEAGUE, BADGE_REWARDS, ACE_TRAINERS
 } from './data/trainers.js';
 import { createRng } from './rules/rng.js';
+/** ✨ v75: Amuleto Shiny levado na partida OU guardado na Mochila da conta (passivo, como nos jogos). */
+export const hasShinyCharm = p => !!(p?.items?.shiny_charm || p?.shinyCharmOn);
 import { variantFor, createMon, rollWild, hatchEgg, fullHeal, healMon, maxHpOf, levelUp, evolve, TEAM_SIZE, WILD_LEVELS, gainXp, BASE_SHINY_RATE, setLevel, defIvOf, MAX_LEVEL } from './rules/monsters.js';
 import { SHINY_CAKE_MULT, IV_PANCAKE_MIN } from './data/home.js';
 import { destinations, pathTo, distancesFrom } from './rules/movement.js';
@@ -214,6 +216,7 @@ function newPlayer(rng, cfg, index) {
         if (v) mon.v = v; else delete mon.v;
       }
       if (m.gx) mon.gx = true; // 🔴 Fator Gigantamax
+      if (m.boost > 0) { mon.boost = Math.min(10, m.boost | 0); mon.hp = maxHpOf(mon); } // ⚡ v75: Boost
       if (m.aura) mon.aura = m.aura;
       if (m.held && ['megastone', 'gear'].includes(ITEMS[m.held]?.kind)) mon.held = m.held; // 💎 Megapedra ou ⚔️ item de batalha segurado
       if (m.trust) mon.trust = true; // capturado na Bola da Confiança
@@ -1096,7 +1099,7 @@ function wildEncounter(state, rng, p, sp, tier, opts = {}) {
     const rare = weatherRare(state) && rng.chance(weatherRare(state)) ? Math.min(4, tier + 1) : tier;
     const favorTypes = [...(BIOMES[sp.biome]?.spawn || []), ...weatherSpawn(state)];
     if (p.meal?.type) favorTypes.push(p.meal.type, p.meal.type); // 🍛 Curry: mais Pokémon desse tipo
-    mon = rollWild(rng, rare, { dailyPokemon: state.options.dailyPokemon, shinyCharm: !!p.items.shiny_charm, shinyMult: p.meal?.id === 'shiny_cake' ? SHINY_CAKE_MULT : 1, favorTypes, ...(freeOn(state) ? { levelRange: freeWildRange(state, rare) } : {}) }); // v66: pode aparecer de novo a mesma espécie (chance de um com IV melhor)
+    mon = rollWild(rng, rare, { dailyPokemon: state.options.dailyPokemon, shinyCharm: hasShinyCharm(p), shinyMult: p.meal?.id === 'shiny_cake' ? SHINY_CAKE_MULT : 1, favorTypes, ...(freeOn(state) ? { levelRange: freeWildRange(state, rare) } : {}) }); // v66: pode aparecer de novo a mesma espécie (chance de um com IV melhor)
     if (p.meal?.id === 'iv_pancake' && mon.iv) { // 🥞 Panqueca: potencial mínimo
       for (const k of ['hp', 'atk', 'spe']) mon.iv[k] = Math.max(IV_PANCAKE_MIN, mon.iv[k] ?? 0);
       mon.iv.def = Math.max(IV_PANCAKE_MIN, defIvOf(mon));
@@ -1167,7 +1170,7 @@ export function boardEvent(state, rng, p, sp, forceId = null) {
     }
     case 'camper_backpack': {
       let id = rng.weighted(EVENT_ITEMS[t]);
-      if (id === 'shiny_charm' && p.items.shiny_charm) id = 'tm'; // o Amuleto não acumula
+      if (id === 'shiny_charm' && hasShinyCharm(p)) id = 'tm'; // o Amuleto não acumula
       if (id === 'evo_item') id = rollEvoItem(rng, p);
       const q = ITEMS[id].kind === 'ball' && ITEMS[id].bonus < 2 ? rng.int(1, 3) : 1;
       addItem(p, id, q);
@@ -1229,7 +1232,7 @@ export function boardEvent(state, rng, p, sp, forceId = null) {
         effects.push({ text: 'Sua equipe não tem condições de lutar — o lendário desaparece na névoa', tone: 'neutral' });
         break;
       }
-      const boss = raidBoss(rng, t, card.id === 'legend_shrine', !!p.items.shiny_charm);
+      const boss = raidBoss(rng, t, card.id === 'legend_shrine', hasShinyCharm(p));
       ev.mon = { sp: boss.sp, shiny: boss.shiny };
       const others = state.players.filter(x => !x.left && x.id !== p.id && hasUsable(x)).length;
       const group = card.id === 'raid' && others >= 1 && !state.options.duel && rng.chance(0.5);
@@ -1347,7 +1350,7 @@ export function boardEvent(state, rng, p, sp, forceId = null) {
     }
     case 'lucky_find': {
       let id = rng.weighted(LUCKY_ITEMS);
-      if (id === 'shiny_charm' && p.items.shiny_charm) id = 'tm'; // o Amuleto não acumula
+      if (id === 'shiny_charm' && hasShinyCharm(p)) id = 'tm'; // o Amuleto não acumula
       if (id === 'evo_item') id = rollEvoItem(rng, p);
       addItem(p, id, 1);
       effects.push({ text: `+1x ${ITEMS[id].name}`, tone: 'shiny', item: id });
@@ -1383,7 +1386,7 @@ function startBossRaid(state, rng) {
     p.kit = { ...BOSS_RAID_KIT };
     [...p.team, ...p.box].forEach(fullHeal);
   }
-  const boss = raidBoss(rng, 5, true, state.players.some(p => p.items?.shiny_charm));
+  const boss = raidBoss(rng, 5, true, state.players.some(hasShinyCharm));
   setLevel(boss, Math.max(20, Math.min(60, avg + 2)));
   boss.bonusHp = Math.round(maxHpOf({ ...boss, bonusHp: 0 }) * 0.3);
   boss.hp = maxHpOf(boss);

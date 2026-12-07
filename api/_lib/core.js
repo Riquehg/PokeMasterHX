@@ -25,6 +25,7 @@ import { GMAX } from '../../shared/data/gmax.js';
 import { defIvOf, MAX_LEVEL } from '../../shared/rules/monsters.js';
 import { isWinner } from '../../shared/rules/teams.js';
 import { FREE_BUDGETS, teamCost, freeBotTeam, FREE_REWARD, FREE_PB } from '../../shared/rules/free.js';
+import { boostCost, boostOf, boostChance, CATALYST_ID, CATALYST_MAX } from '../../shared/data/boost.js'; // ⚡ v75
 import { TCG_SETS, TCG_PACK_PRICE, openPack, addCards, matchCardDrops } from '../../shared/data/tcg.js'; // 🃏 v74
 import { GUILD_POINTS, addGuildPts } from '../../shared/data/guilds.js';
 import { TITLE_BY_ID, unlockedTitles } from '../../shared/data/titles.js';
@@ -421,6 +422,44 @@ export async function profileOp(db, user, body) {
     });
     return { profile: await withCosmetic(db, prof), evolved: res?.to ? res : null, leveled: res?.lvl || null, used: res?.used || 0 };
   }
+  if (body.op === 'boost') { // ⚡ v75: Boost +1…+10 com pedras do tipo principal (+ ouro); do +6 ao +10 pode falhar
+    const uid = String(body.uid || '');
+    const cats = Math.max(0, Math.min(CATALYST_MAX, Math.floor(Number(body.catalysts) || 0)));
+    const pre = await db.getProfile(user.id);
+    const m0 = (pre?.vault || []).find(m => m.uid === uid);
+    if (!m0) bad('Pokémon não encontrado.');
+    const cost = boostCost(boostOf(m0), getSpecies(m0.sp)?.types);
+    if (!cost) bad('Esse Pokémon já está no +10 (máximo).');
+    const paid = await db.walletAdd(user.id, 0, -cost.gold);
+    if (!paid) bad(`Precisa de ${cost.gold} 🪙 de ouro da conta.`);
+    const roll = Math.random();
+    let res = null;
+    let prof;
+    try {
+      prof = await mutateProfile(db, user.id, cur => {
+        const bag = { ...(cur.stats?.bag || {}) };
+        const vault = [...(cur.vault || [])];
+        const i = vault.findIndex(m => m.uid === uid);
+        if (i < 0) bad('Pokémon não encontrado.');
+        const m = vault[i];
+        const c = boostCost(boostOf(m), getSpecies(m.sp)?.types);
+        if (!c || c.to !== cost.to) bad('O Boost desse Pokémon mudou. Tente de novo.');
+        if ((bag[c.stone] || 0) < c.stones) bad(`Precisa de ${c.stones}x ${ITEMS[c.stone].name} (tipo principal) na Mochila.`);
+        const useCats = c.risky ? cats : 0; // até o +5 não precisa
+        if ((bag[CATALYST_ID] || 0) < useCats) bad(`Você não tem ${useCats}x ${ITEMS[CATALYST_ID].name}.`);
+        bag[c.stone] -= c.stones; if (bag[c.stone] <= 0) delete bag[c.stone];
+        if (useCats) { bag[CATALYST_ID] -= useCats; if (bag[CATALYST_ID] <= 0) delete bag[CATALYST_ID]; }
+        const chance = boostChance(c.to, useCats);
+        const ok = roll < chance;
+        const from = boostOf(m);
+        const now = ok ? c.to : (c.drops ? Math.max(0, from - 1) : from);
+        vault[i] = { ...m, boost: now || undefined };
+        res = { ok, from, to: now, tried: c.to, chance, stones: c.stones, stone: c.stone, gold: c.gold, catalysts: useCats };
+        return { vault, stats: { ...(cur.stats || {}), bag } };
+      });
+    } catch (e) { await db.walletAdd(user.id, 0, cost.gold); throw e; } // devolve o ouro
+    return { profile: await withCosmetic(db, prof), boost: res };
+  }
   if (body.op === 'evo_item') { // ✨ usar pedra / item de evolução da Mochila num Pokémon da Coleção (v54)
     const item = String(body.item || '');
     if (ITEMS[item]?.kind !== 'stone') bad('Item inválido.');
@@ -592,7 +631,7 @@ export async function leaderboard(db) {
 function collectionEntry(mon, matchId) {
   const sp = mon.tf ? mon.tf.sp : mon.sp; // 🧬 transformado: salva a forma original
   const moves = mon.tf ? mon.tf.moves : mon.moves;
-  return { uid: mon.uid, sp, lvl: mon.lvl, forms: Array.isArray(mon.forms) && mon.forms.length ? mon.forms : undefined, shiny: !!mon.shiny, aura: mon.aura || null, nature: mon.nature || null, iv: mon.iv || null, moves: moves || null, capTier: mon.capTier || null, nick: mon.nick || null, trust: !!mon.trust || undefined, v: mon.v || null, gx: !!mon.gx || undefined, from: matchId, at: new Date().toISOString() };
+  return { uid: mon.uid, sp, lvl: mon.lvl, forms: Array.isArray(mon.forms) && mon.forms.length ? mon.forms : undefined, shiny: !!mon.shiny, aura: mon.aura || null, nature: mon.nature || null, iv: mon.iv || null, moves: moves || null, capTier: mon.capTier || null, nick: mon.nick || null, trust: !!mon.trust || undefined, v: mon.v || null, gx: !!mon.gx || undefined, boost: mon.boost || undefined, from: matchId, at: new Date().toISOString() };
 }
 
 /**
@@ -981,6 +1020,7 @@ async function playerCfg(db, e, options) {
   if (prof) { try { p.cosmetic = await equippedCosmetic(db, prof); } catch { /* sem cosmético */ } }
   if (prof?.stats?.megaBracelet) p.megaKey = true; // 🔗 Bracelete Mega (ícone no peão; Mega só se a sala permitir)
   if (prof?.stats?.dynamaxBand) p.dynaKey = true;
+  if (prof?.stats?.bag?.shiny_charm) p.shinyCharmOn = true; // ✨ v75: Amuleto Shiny é passivo — basta ter na Mochila (como nos jogos)
   if ((prof?.stats?.legendCharmUntil || 0) > Date.now()) { p.legendCharmUntil = prof.stats.legendCharmUntil; p.legendCharmOn = true; } // 🏵️ Amuleto ativo (1 semana) // 🔴 Pulseira Dynamax (Gigantamax, mesmas regras da Mega)
   if (prof) { // companheiros da conta + nível de laço de cada um
     p.companions = prof.stats?.companions || []; p.companion = prof.stats?.companion || null;

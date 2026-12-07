@@ -29,7 +29,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const hashStr = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 
 /** 🥚 Creche: põe os ovos que o casal fez desde a última vez (sorteio fixo por casal+hora → igual em toda leitura). */
-function tickDaycare(farm, vm, now) {
+function tickDaycare(farm, vm, now, charm = false) {
   const dc = farm.daycare;
   if (!dc?.a || !dc?.b) return;
   const a = vm.get(dc.a), b = vm.get(dc.b);
@@ -47,7 +47,7 @@ function tickDaycare(farm, vm, now) {
     let natureFrom = dc.natureFrom || null;
     if (natureFrom && (farm.res.crystal || 0) >= NATURE_COST.crystal) farm.res.crystal -= NATURE_COST.crystal; else natureFrom = null;
     const rng = createRng(hashStr(`${dc.a}|${dc.b}|${laid}`));
-    const shinyMult = farm.incense > 0 ? INCENSE_MULT : 1;
+    const shinyMult = (farm.incense > 0 ? INCENSE_MULT : 1) * (charm ? 3 : 1); // ✨ v75: Amuleto Shiny na Mochila vale nos ovos (como nos jogos)
     if (farm.incense > 0) farm.incense--;
     farm.eggs.push(makeEgg(rng, chk.mother, chk.father, { natureFrom: natureFrom === 'mother' || natureFrom === 'father' ? natureFrom : null, now: laid, shinyMult }));
     farm.eggCount++;
@@ -66,7 +66,7 @@ function current(prof, now = Date.now()) {
   const vm = vaultMap(prof);
   const comp = companionOf(prof, farm);
   tickFarm(farm, vm, typesOf, now, comp ? { decayMult: COMPANION_DECAY_MULT, boostTypes: comp.bonus?.types || [] } : {});
-  tickDaycare(farm, vm, now);
+  tickDaycare(farm, vm, now, !!prof.stats?.bag?.shiny_charm);
   return farm;
 }
 

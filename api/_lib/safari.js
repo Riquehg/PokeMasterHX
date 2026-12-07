@@ -32,7 +32,7 @@ function pickEncounter(rng, zone, s = {}) {
   const [sp, rarity] = rng.weighted(pool.map(e => [e, e[2]]));
   s.recent = [...(s.recent || []), sp].slice(-3);
   const lvl = rng.int(SAFARI_LEVELS[0], SAFARI_LEVELS[1]);
-  const mon = createMon(rng, sp, lvl, { shiny: rng.chance(BASE_SHINY_RATE * SAFARI_SHINY_MULT) });
+  const mon = createMon(rng, sp, lvl, { shiny: rng.chance(BASE_SHINY_RATE * SAFARI_SHINY_MULT * (s.charm ? 3 : 1)) }); // ✨ v75: Amuleto Shiny
   return { mon, rarity };
 }
 
@@ -89,6 +89,7 @@ export async function safariOp(db, user, body) {
       if (s.enc) bad('Tem um Pokémon na sua frente!');
       if (s.steps <= 0) bad('Acabaram os passos.');
       s.steps--;
+      s.charm = !!st.bag?.shiny_charm;
       if (rng.chance(SAFARI_ENCOUNTER)) { s.enc = pickEncounter(rng, s.zone, s); s.log.push(`🌿 Um ${name(s.enc)} (Nv. ${s.enc.mon.lvl}) apareceu! — ${RARITY[s.enc.rarity].name}`); }
       else s.log.push(rng.pick(['👣 Nada por aqui...', '👣 Só o vento na grama.', '👣 Pegadas... mas nada.', '👣 Um barulho longe.']));
     } else {

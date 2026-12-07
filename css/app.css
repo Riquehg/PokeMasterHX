@@ -2935,3 +2935,65 @@ html.lite .tcg-pack, html.lite .tcg-pack .tp-body::after, html.lite .tcg-flip.ra
   .mode-tiles > .mode-tile.full { grid-column: 1 / -1; min-height: 0; display: grid; grid-template-columns: auto auto 1fr; align-items: center; column-gap: 12px; padding-top: 10px; padding-bottom: 10px; }
   .mode-tiles > .mode-tile.full .mt-ic { margin: 0; }
 }
+
+/* v75 — celular deitado: a arena fica larga e baixa, então as caixas vão para o LADO do Pokémon (não por cima) e ficam compactas */
+@media (orientation: landscape) and (max-height: 560px) {
+  @supports (container-type: size) {
+    .arena .mon-sprite.me { left: 1cqw; bottom: 1cqh; width: min(26cqw, 80cqh); height: min(26cqw, 80cqh); }
+    .arena .platform.me { left: 0; bottom: 0; width: min(30cqw, 92cqh); height: 18cqh; }
+    .arena .mon-sprite.foe { right: 3cqw; top: 2cqh; width: min(20cqw, 60cqh); height: min(20cqw, 60cqh); }
+    .arena .platform.foe { right: 1cqw; top: calc(2cqh + min(20cqw, 60cqh) * .74); width: min(24cqw, 70cqh); height: 14cqh; }
+    .arena .mon-sprite.me.gmax { width: min(30cqw, 92cqh); height: min(30cqw, 92cqh); }
+    .arena .mon-sprite.foe.gmax, .arena .mon-sprite.foe.raid-boss { right: 1cqw; top: 0; width: min(24cqw, 72cqh); height: min(24cqw, 72cqh); }
+    /* sua caixa: embaixo, logo à direita do seu Pokémon */
+    .arena .hpbox.me { top: auto; right: auto; left: calc(2cqw + min(26cqw, 80cqh)); bottom: 4cqh; width: 28cqw; max-width: 28cqw; }
+    /* caixa do adversário: em cima, logo à esquerda dele */
+    .arena .hpbox.foe { bottom: auto; left: auto; top: 4cqh; right: calc(4cqw + min(20cqw, 60cqh)); width: 28cqw; max-width: 28cqw; }
+    .arena .hpbox { padding: 3px 7px; }
+    .arena .hpbox .nm { font-size: 13px; }
+    .arena .hpbox .owner { font-size: 9px; }
+    .arena .hpbox .types .chip { font-size: 8px; }
+    .arena .hpbox .hpnum { font-size: 11px; }
+    .arena .duo-tag { left: calc(2cqw + min(26cqw, 80cqh)); top: auto; bottom: 62cqh; }
+  }
+}
+/* v75 — 🃏 cartas no Mercado */
+.mk-card .mk-card-img { width: 64px; flex: 0 0 64px; }
+.mk-card-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; max-height: 280px; overflow-y: auto; padding: 2px; }
+.mk-cp { position: relative; border: 2px solid transparent; border-radius: 8px; padding: 0; background: none; cursor: pointer; }
+.mk-cp.on { border-color: var(--gold); box-shadow: 0 0 10px rgba(255,211,77,.6); }
+/* ⚡ v75 — Boost */
+.bst-tag { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 6px; font-size: 11px; font-weight: 900; line-height: 16px; color: #fff; background: linear-gradient(135deg, #3a7bd5, #00d2ff); text-shadow: 0 1px 2px #0008; vertical-align: middle; }
+.bst-tag.b6, .bst-tag.b7 { background: linear-gradient(135deg, #8e2de2, #c86dd7); }
+.bst-tag.b8, .bst-tag.b9 { background: linear-gradient(135deg, #f7971e, #ff5e62); }
+.bst-tag.b10 { background: linear-gradient(135deg, #ffd34d, #ff8a00); color: #3a2400; text-shadow: none; box-shadow: 0 0 8px #ffd34d; }
+.vm-tile { position: relative; }
+.vm-tile > .bst-tag { position: absolute; top: 2px; left: 2px; margin: 0; font-size: 10px; line-height: 14px; z-index: 2; }
+.btn.yellow { background: linear-gradient(180deg, #b8860b, #7a5a07); border-color: #e0b040; }
+.bst { display: grid; grid-template-columns: 220px 1fr; gap: 14px; align-items: center; }
+@media (max-width: 620px) { .bst { grid-template-columns: 1fr; } }
+.bst-stage { position: relative; height: 220px; border-radius: 14px; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 70%, #2b3a63, #0d1220 70%); overflow: hidden; }
+.bst-mon { width: 170px; height: 170px; object-fit: contain; image-rendering: auto; filter: drop-shadow(0 6px 10px #000a); }
+.bst-lv { position: absolute; top: 8px; left: 10px; font-size: 26px; font-weight: 900; color: #ffd34d; text-shadow: 0 2px 6px #000; }
+.bst-res { position: absolute; bottom: 10px; left: 0; right: 0; text-align: center; font-weight: 900; font-size: 15px; text-shadow: 0 2px 6px #000; }
+.bst-stage.charging .bst-mon { animation: bstCharge 1.1s ease-in infinite; }
+.bst-stage.charging::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, #8fd3ff66, transparent 60%); animation: rareGlow .5s ease-in-out infinite; }
+.bst-stage.ok { box-shadow: inset 0 0 40px #ffd34d88; } .bst-stage.ok .bst-res { color: #ffd34d; }
+.bst-stage.ok .bst-mon { animation: bstOk .7s ease; filter: drop-shadow(0 0 16px #ffd34d); }
+.bst-stage.fail { box-shadow: inset 0 0 40px #ff3d3d88; } .bst-stage.fail .bst-res { color: #ff8080; }
+.bst-stage.fail .bst-mon { animation: bstFail .5s ease; filter: grayscale(.6) drop-shadow(0 6px 10px #000a); }
+@keyframes bstCharge { 0%, 100% { transform: translateX(0) scale(1); } 25% { transform: translateX(-3px) scale(1.03); } 75% { transform: translateX(3px) scale(1.03); } }
+@keyframes bstOk { 40% { transform: scale(1.18); } }
+@keyframes bstFail { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+.bst-bar { display: flex; gap: 3px; margin: 6px 0; }
+.bst-bar i { flex: 1; height: 10px; border-radius: 3px; background: rgba(255,255,255,.12); }
+.bst-bar i.risk { background: rgba(255,120,120,.16); }
+.bst-bar i.on { background: linear-gradient(180deg, #ffe680, #ffb000); box-shadow: 0 0 6px #ffd34d88; }
+.bst-cost { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.bst-ci { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 10px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); font-size: 12px; }
+.bst-ci img { width: 32px; height: 32px; object-fit: contain; } .bst-ci .bst-ic { font-size: 24px; }
+.bst-ci.miss { border-color: #d9434b; color: #ffb0b0; }
+.bst-cat { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: rgba(140,80,220,.15); border: 1px solid rgba(180,120,255,.35); margin-bottom: 6px; }
+.bst-cat img { width: 28px; height: 28px; object-fit: contain; }
+.bst-chance { font-size: 13px; margin: 6px 0; } .bst-chance.risk b { color: #ffb34d; }
+html.lite .bst-stage .bst-mon, html.lite .bst-stage::after { animation: none !important; }

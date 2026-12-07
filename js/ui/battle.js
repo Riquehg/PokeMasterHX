@@ -46,7 +46,7 @@ function hpBox(state, side, mon, cls, vs = null, viewer = null) {
   const r = Math.max(0, v.hp) / v.maxHp;
   return `<div class="hpbox ${cls}" data-uid="${esc(mon.uid)}">
     <div class="owner">${esc(owner || '')}</div>
-    <div class="nm"><span>${cls === 'foe' && viewer ? caughtBall(mon.sp, viewer, itemUrl('poke_ball')) : ''}${vs ? edgeBadge(mon, vs, true) : ''}${esc(v.name)}${genderHtml(genderOf(mon, getSpecies(mon.sp)))}${v.shiny ? ' ✨' : ''}${mon.raid ? ' <span class="chip red">CHEFE</span>' : ''}</span><span class="lv">Nv.${v.lvl}</span></div>
+    <div class="nm"><span>${cls === 'foe' && viewer ? caughtBall(mon.sp, viewer, itemUrl('poke_ball')) : ''}${vs ? edgeBadge(mon, vs, true) : ''}${esc(v.name)}${genderHtml(genderOf(mon, getSpecies(mon.sp)))}${v.shiny ? ' ✨' : ''}${mon.boost ? `<span class="bst-tag b${Math.min(10, mon.boost)}">+${mon.boost}</span>` : ''}${mon.raid ? ' <span class="chip red">CHEFE</span>' : ''}</span><span class="lv">Nv.${v.lvl}</span></div>
     <div class="types">${typeChips(v.types)}${side.boost?.[mon.uid] ? ` <span class="chip green">ATQ +${side.boost[mon.uid]}</span>` : ''}${statusChip(side, mon)}${stageChip(side, mon)}${(() => { const A = ABILITIES[abilityOf(mon.sp)]; return A ? ` <span class="chip abil-chip" title="${esc(A.name)}: ${esc(A.desc)}">${A.icon} ${esc(A.name)}</span>` : ''; })()}${gearOf(mon) ? ` <span class="chip abil-chip" title="${esc(gearOf(mon).name)}: ${esc(gearOf(mon).desc)}">${gearOf(mon).emoji}</span>` : ''}</div>
     <div class="hp ${hpClass(r)}"><i style="width:${(r * 100).toFixed(1)}%"></i></div>
     <div class="hpnum"><b class="cur">${Math.max(0, v.hp)}</b> / ${v.maxHp}</div>

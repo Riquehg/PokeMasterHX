@@ -43,7 +43,7 @@ function bindTilt(el) {
 }
 
 // ---------------------------------------------------------------- detalhe de uma carta
-function openCard(set, n, counts, list) {
+function openCard(set, n, counts, list, profile = null) {
   const S = TCG_SETS[set];
   let idx = list.indexOf(n);
   const view = () => {
@@ -57,13 +57,14 @@ function openCard(set, n, counts, list) {
         <div class="row wrap" style="gap:4px;margin:6px 0"><span class="chip tcg-r r-${c.r}">${RARITY[c.r].icon} ${esc(RARITY[c.r].name)}</span><span class="chip">${KIND[c.k]}</span>${PRIZE_ONLY.includes(c.r) ? '<span class="chip gold">🏆 só prêmio</span>' : ''}</div>
         <div class="small">Você tem <b>${counts[i]}</b> ${counts[i] === 1 ? 'cópia' : 'cópias'}.</div>
         <p class="tiny muted">Toque e arraste na carta para ver o brilho.</p>
+        ${profile ? '<button class="btn sm" data-act="sell" style="margin-bottom:6px">🏷️ Vender no Mercado</button>' : ''}
         <div class="row" style="gap:6px"><button class="btn sm" data-act="prev" ${idx > 0 ? '' : 'disabled'}>◀</button><span class="tiny muted" style="align-self:center">${idx + 1}/${list.length}</span><button class="btn sm" data-act="next" ${idx < list.length - 1 ? '' : 'disabled'}>▶</button></div>
       </div></div>`;
   };
   const ov = openModal('tcg-card', '🃏 Carta', view(), { wide: true });
   const redraw = () => { setModalBody('tcg-card', view()); bindTilt(ov.querySelector('.tcg-card.big')); };
   bindTilt(ov.querySelector('.tcg-card.big'));
-  bindActions(ov, { prev: () => { if (idx > 0) { idx--; redraw(); } }, next: () => { if (idx < list.length - 1) { idx++; redraw(); } } });
+  bindActions(ov, { sell: async () => { const { openMarket } = await import('./market.js'); closeModal('tcg-card'); closeModal('album'); openMarket(profile, null, { tab: 'sell', sellKind: 'cards', card: { set, n: list[idx] } }); }, prev: () => { if (idx > 0) { idx--; redraw(); } }, next: () => { if (idx < list.length - 1) { idx++; redraw(); } } });
 }
 
 // ---------------------------------------------------------------- abrir pacote
@@ -167,7 +168,7 @@ export function openAlbum(profile, onProfile) {
     card: d => {
       const counts = countsOf(tcg, setId);
       const owned = TCG_SETS[setId].cards.filter((c, i) => counts[i] > 0).map(c => c.n);
-      openCard(setId, Number(d.n), counts, owned);
+      openCard(setId, Number(d.n), counts, owned, profile ? { ...profile, stats: { ...(profile.stats || {}), tcg } } : null);
     }
   });
 }

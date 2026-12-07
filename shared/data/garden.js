@@ -45,7 +45,9 @@ export const BUILDINGS = {
       poffin_razz: { name: 'Poffin Razz', icon: '🍪', in: { farinha: 1, razz: 2 }, out: { item: 'poffin_razz' }, hours: 4 },
       torta: { name: 'Torta de Abóbora', icon: '🥧', in: { farinha: 2, abobora: 1 }, out: { item: 'torta' }, hours: 5 },
       // 🧬 v64: Doce Genético — vai para a Mochila da conta; dado a um Pokémon da Coleção, sorteia o potencial (IVs) de novo
-      gene_candy: { name: 'Doce Genético', icon: '🧬', in: { farinha: 4, razz: 3, pecha: 3, abobora: 2 }, out: { bag: { gene_candy: 1 } }, hours: 12 }
+      gene_candy: { name: 'Doce Genético', icon: '🧬', in: { farinha: 4, razz: 3, pecha: 3, abobora: 2 }, out: { bag: { gene_candy: 1 } }, hours: 12 },
+      // ⚡ v75: Catalisador de Boost — +10% de chance no Boost (+6 ao +10)
+      boost_catalyst: { name: 'Catalisador de Boost', icon: '🔮', in: { farinha: 3, sitrus: 2, starf: 1 }, out: { bag: { boost_catalyst: 1 } }, hours: 10 }
     }
   }
 };

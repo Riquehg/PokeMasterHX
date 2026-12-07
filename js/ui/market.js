@@ -8,11 +8,22 @@ import { ITEMS, isKeepable } from '../../shared/data/items.js';
 import { typeChips, statCard, potentialStars } from './common.js';
 import { fillTraits } from '../../shared/engine.js';
 import { ivPercent } from '../../shared/rules/monsters.js';
+import { TCG_SETS, TCG_SET_LIST, RARITY, cardOf, countsOf } from '../../shared/data/tcg.js';
+import { cardHtml } from './tcg.js';
 
 const TIER = { 1: 'Rosa', 2: 'Verde', 3: 'Azul', 4: 'Vermelho', 5: 'Lendário' };
 const price = (g, d) => [d ? `<b class="diamonds">💎 ${d}</b>` : '', g ? `<b style="color:var(--gold)">🪙 ${g}</b>` : ''].filter(Boolean).join(' + ') || '<span class="muted">só ofertas</span>';
 
 const isItem = l => l?.mon?.kind === 'item';
+const isCard = l => l?.mon?.kind === 'card'; // 🃏 v75
+function cardBlock(mon, extra = '') {
+  const c = cardOf(mon.set, mon.n) || { name: '?', r: 'C', n: mon.n };
+  const S = TCG_SETS[mon.set];
+  return `<div class="mk-mon mk-card"><div class="mk-card-img">${cardHtml(mon.set, c, { thumb: true })}</div>
+    <div class="grow"><b>${mon.qty > 1 ? mon.qty + 'x ' : ''}${esc(c.name)}</b> <span class="chip">🃏 carta</span>
+      <div class="tiny"><span class="tcg-r r-${c.r}">${RARITY[c.r].icon} ${esc(RARITY[c.r].name)}</span></div>
+      <div class="tiny muted">${esc(S?.name || '')} · nº ${c.n}</div>${extra}</div></div>`;
+}
 function itemBlock(mon, extra = '') {
   const it = ITEMS[mon.item] || { name: mon.item, desc: '' };
   return `<div class="mk-mon"><img src="${itemUrl(mon.item)}" alt="${esc(it.name)}" loading="lazy">
@@ -20,7 +31,7 @@ function itemBlock(mon, extra = '') {
 }
 /** Bloco de um anúncio (Pokémon ou item). */
 function listingBlock(l) {
-  return isItem(l) ? itemBlock(l.mon) : monBlock({ ...l.mon, sp: l.sp, lvl: l.lvl, shiny: l.shiny });
+  return isCard(l) ? cardBlock(l.mon) : isItem(l) ? itemBlock(l.mon) : monBlock({ ...l.mon, sp: l.sp, lvl: l.lvl, shiny: l.shiny });
 }
 
 function monBlock(m, extra = '') {
@@ -35,7 +46,7 @@ function monBlock(m, extra = '') {
  * Abre o Mercado. profile: perfil (para a lista da Coleção ao anunciar/ofertar). onChange(): recarrega o hub.
  */
 export async function openMarket(profile, onChange, opts = {}) {
-  const st = { tab: opts.tab || 'buy', q: '', tier: 0, shiny: false, sort: 'new', kind: 'all', sellKind: opts.sellKind || 'mons', sellItem: opts.item || null, data: null, mine: null, busy: false };
+  const st = { tab: opts.tab || 'buy', q: '', tier: 0, shiny: false, sort: 'new', kind: 'all', sellKind: opts.sellKind || 'mons', sellItem: opts.item || null, sellCard: opts.card || null, data: null, mine: null, busy: false };
   const ov = openModal('market', '🏪 Mercado Global', '<p class="muted"><span class="spinner"></span> Carregando...</p>', { wide: true, onClose: () => onChange && onChange() });
 
   const wallet = () => {
@@ -51,17 +62,17 @@ export async function openMarket(profile, onChange, opts = {}) {
     if (!d) return '<p class="muted"><span class="spinner"></span></p>';
     return `<div class="dex-controls">
         <input class="input" id="mk-q" placeholder="Buscar Pokémon ou vendedor" value="${esc(st.q)}" style="flex:1;min-width:140px">
-        <select class="input" id="mk-kind"><option value="all">Pokémon e itens</option><option value="mons" ${st.kind === 'mons' ? 'selected' : ''}>Só Pokémon</option><option value="items" ${st.kind === 'items' ? 'selected' : ''}>🎒 Só itens</option></select>
+        <select class="input" id="mk-kind"><option value="all">Pokémon e itens</option><option value="mons" ${st.kind === 'mons' ? 'selected' : ''}>Só Pokémon</option><option value="items" ${st.kind === 'items' ? 'selected' : ''}>🎒 Só itens</option><option value="cards" ${st.kind === 'cards' ? 'selected' : ''}>🃏 Só cartas</option></select>
         <select class="input" id="mk-tier"><option value="0">Todos os tiers</option>${[1, 2, 3, 4, 5].map(t => `<option value="${t}" ${st.tier === t ? 'selected' : ''}>Tier ${t} · ${TIER[t]}</option>`).join('')}</select>
         <select class="input" id="mk-sort"><option value="new">Mais recentes</option><option value="price" ${st.sort === 'price' ? 'selected' : ''}>Menor preço</option><option value="level" ${st.sort === 'level' ? 'selected' : ''}>Maior nível</option></select>
         <label class="small"><input type="checkbox" id="mk-shiny" ${st.shiny ? 'checked' : ''}> só ✨</label>
         <button class="btn sm" data-act="search">🔎</button></div>
-      <div class="pk-grid">${d.listings.map(l => (isItem(l) ? (x => `<div class="pk-card mk-item-card">${itemBlock(l.mon)}${x}</div>`) : (x => statCard({ ...fillTraits(l.mon), sp: l.sp, lvl: l.lvl, shiny: l.shiny }, { showHp: false, extra: x })))(`<div class="mk-sale">
+      <div class="pk-grid">${d.listings.map(l => (isCard(l) ? (x => `<div class="pk-card mk-item-card">${cardBlock(l.mon)}${x}</div>`) : isItem(l) ? (x => `<div class="pk-card mk-item-card">${itemBlock(l.mon)}${x}</div>`) : (x => statCard({ ...fillTraits(l.mon), sp: l.sp, lvl: l.lvl, shiny: l.shiny }, { showHp: false, extra: x })))(`<div class="mk-sale">
           <div class="tiny">Vendedor: <b>${esc(l.sellerName)}</b></div>
           <div class="mk-price">${price(l.priceGold, l.priceDiamonds)}</div>
           <div class="row">${l.priceGold || l.priceDiamonds ? `<button class="btn sm green grow" data-act="buy" data-id="${l.id}">Comprar</button>` : ''}
             ${l.acceptOffers ? `<button class="btn sm blue grow" data-act="offer" data-id="${l.id}">Oferta</button>` : ''}</div></div>`)).join('') || '<p class="muted">Nenhum anúncio com esses filtros. Que tal anunciar o primeiro?</p>'}</div>
-      ${d.recent?.length ? `<h3 style="margin-top:14px">💰 Vendas recentes</h3><div class="mk-recent">${d.recent.map(l => `<span class="chip">${isItem(l) ? `${l.mon.qty}x ${esc(ITEMS[l.mon.item]?.name || '')}` : esc(getSpecies(l.sp)?.name)}${l.shiny ? ' ✨' : ''} → ${esc(l.buyerName || '?')} · ${price(l.soldGold, l.soldDiamonds)}</span>`).join('')}</div>` : ''}`;
+      ${d.recent?.length ? `<h3 style="margin-top:14px">💰 Vendas recentes</h3><div class="mk-recent">${d.recent.map(l => `<span class="chip">${isCard(l) ? `🃏 ${l.mon.qty}x ${esc(cardOf(l.mon.set, l.mon.n)?.name || '')}` : isItem(l) ? `${l.mon.qty}x ${esc(ITEMS[l.mon.item]?.name || '')}` : esc(getSpecies(l.sp)?.name)}${l.shiny ? ' ✨' : ''} → ${esc(l.buyerName || '?')} · ${price(l.soldGold, l.soldDiamonds)}</span>`).join('')}</div>` : ''}`;
   };
 
   const sellItemsView = () => {
@@ -79,9 +90,28 @@ export async function openMarket(profile, onChange, opts = {}) {
       <button class="btn primary block" data-act="list-item" ${cur ? '' : 'disabled'}>🏷️ Anunciar itens</button>`;
   };
 
+  const sellCardsView = () => { // 🃏 v75
+    const tcg = profile?.stats?.tcg || {};
+    const owned = [];
+    for (const S of TCG_SET_LIST) { const cnt = countsOf(tcg, S.id); S.cards.forEach((c, i) => { if (cnt[i] > 0) owned.push({ set: S.id, c, have: cnt[i] }); }); }
+    owned.sort((a, b) => RARITY[b.c.r].order - RARITY[a.c.r].order || b.have - a.have);
+    const cur = st.sellCard && owned.find(o => o.set === st.sellCard.set && o.c.n === st.sellCard.n);
+    return `<p class="small muted">Cartas do seu 🃏 Álbum (as repetidas aparecem com ×N). Elas saem do Álbum enquanto estiverem anunciadas (cancelando, voltam).</p>
+      <div class="mk-card-pick">${owned.map(o => `<button type="button" class="mk-cp ${cur === o ? 'on' : ''}" data-act="pick-card" data-set="${o.set}" data-n="${o.c.n}">${cardHtml(o.set, o.c, { thumb: true })}<span class="tcg-qty">×${o.have}</span></button>`).join('') || '<p class="muted">Seu Álbum ainda está vazio.</p>'}</div>
+      ${cur ? `<div class="small" style="margin-top:6px">Selecionada: <b>${esc(cur.c.name)}</b> · <span class="tcg-r r-${cur.c.r}">${RARITY[cur.c.r].icon} ${esc(RARITY[cur.c.r].name)}</span> · você tem ${cur.have}</div>` : ''}
+      <div class="grid2" style="margin-top:10px">
+        <label class="small">Quantidade <input class="input" type="number" min="1" max="${cur ? cur.have : 1}" id="mk-qty" value="1"></label>
+        <span></span>
+        <label class="small">🪙 Preço em ouro <input class="input" type="number" min="0" id="mk-pg" value="0"></label>
+        <label class="small">💎 Preço em diamantes <input class="input" type="number" min="0" id="mk-pd" value="0"></label></div>
+      <label class="small" style="display:block;margin:8px 0"><input type="checkbox" id="mk-ao" checked> Aceitar ofertas</label>
+      <button class="btn primary block" data-act="list-card" ${cur ? '' : 'disabled'}>🏷️ Anunciar cartas</button>`;
+  };
+
   const sellView = () => {
-    const toggle = `<div class="row" style="gap:6px;margin-bottom:8px"><button class="btn sm ${st.sellKind === 'mons' ? 'primary' : ''}" data-act="sell-kind" data-k="mons">🐾 Vender Pokémon</button><button class="btn sm ${st.sellKind === 'items' ? 'primary' : ''}" data-act="sell-kind" data-k="items">🎒 Vender itens</button></div>`;
+    const toggle = `<div class="row" style="gap:6px;margin-bottom:8px"><button class="btn sm ${st.sellKind === 'mons' ? 'primary' : ''}" data-act="sell-kind" data-k="mons">🐾 Vender Pokémon</button><button class="btn sm ${st.sellKind === 'items' ? 'primary' : ''}" data-act="sell-kind" data-k="items">🎒 Vender itens</button><button class="btn sm ${st.sellKind === 'cards' ? 'primary' : ''}" data-act="sell-kind" data-k="cards">🃏 Vender cartas</button></div>`;
     if (st.sellKind === 'items') return toggle + sellItemsView();
+    if (st.sellKind === 'cards') return toggle + sellCardsView();
     return toggle + sellMonsView();
   };
 
@@ -137,7 +167,7 @@ export async function openMarket(profile, onChange, opts = {}) {
     try {
       const r = await api('market', body);
       toast(r.message || ok || 'Feito!', 'good');
-      st.pick = null; st.sellItem = null;
+      st.pick = null; st.sellItem = null; st.sellCard = null;
       await refresh();
     } catch (e) { toast(e.message, 'bad'); }
     st.busy = false;
@@ -148,7 +178,7 @@ export async function openMarket(profile, onChange, opts = {}) {
     if (!l) return;
     const sel = new Set();
     const vault = (profile?.vault || []).filter(m => !m.fav);
-    const body = () => `${monBlock({ ...l.mon, sp: l.sp, lvl: l.lvl, shiny: l.shiny })}
+    const body = () => `${listingBlock(l)}
       <p class="small muted">O que você oferecer fica reservado até o vendedor responder (cancelando, volta tudo).</p>
       <div class="grid2"><label class="small">🪙 Ouro <input class="input" type="number" min="0" id="of-g" value="0"></label>
         <label class="small">💎 Diamantes <input class="input" type="number" min="0" id="of-d" value="0"></label></div>
@@ -191,11 +221,13 @@ export async function openMarket(profile, onChange, opts = {}) {
     },
     list: () => run({ op: 'create', uid: st.pick, priceGold: Number(ov.querySelector('#mk-pg').value) || 0, priceDiamonds: Number(ov.querySelector('#mk-pd').value) || 0, acceptOffers: ov.querySelector('#mk-ao').checked }),
     'sell-kind': d => { st.sellKind = d.k; draw(); },
+    'pick-card': d => { const c = { set: d.set, n: Number(d.n) }; st.sellCard = st.sellCard && st.sellCard.set === c.set && st.sellCard.n === c.n ? null : c; draw(); },
+    'list-card': () => run({ op: 'create_card', set: st.sellCard.set, n: st.sellCard.n, qty: Number(ov.querySelector('#mk-qty').value) || 1, priceGold: Number(ov.querySelector('#mk-pg').value) || 0, priceDiamonds: Number(ov.querySelector('#mk-pd').value) || 0, acceptOffers: ov.querySelector('#mk-ao').checked }),
     'pick-item': d => { st.sellItem = st.sellItem === d.item ? null : d.item; draw(); },
     'list-item': () => run({ op: 'create_item', item: st.sellItem, qty: Number(ov.querySelector('#mk-qty').value) || 1, priceGold: Number(ov.querySelector('#mk-pg').value) || 0, priceDiamonds: Number(ov.querySelector('#mk-pd').value) || 0, acceptOffers: ov.querySelector('#mk-ao').checked }),
     buy: d => {
       const l = st.data?.listings.find(x => x.id === d.id);
-      if (l && confirm(`Comprar ${isItem(l) ? `${l.mon.qty}x ${ITEMS[l.mon.item]?.name}` : getSpecies(l.sp)?.name} por ${[l.priceDiamonds ? l.priceDiamonds + ' 💎' : '', l.priceGold ? l.priceGold + ' 🪙' : ''].filter(Boolean).join(' + ')}?`)) run({ op: 'buy', listingId: d.id });
+      if (l && confirm(`Comprar ${isCard(l) ? `${l.mon.qty}x carta ${cardOf(l.mon.set, l.mon.n)?.name}` : isItem(l) ? `${l.mon.qty}x ${ITEMS[l.mon.item]?.name}` : getSpecies(l.sp)?.name} por ${[l.priceDiamonds ? l.priceDiamonds + ' 💎' : '', l.priceGold ? l.priceGold + ' 🪙' : ''].filter(Boolean).join(' + ')}?`)) run({ op: 'buy', listingId: d.id });
     },
     offer: d => offerModal(d.id),
     cancel: d => { if (confirm('Cancelar este anúncio? O Pokémon volta para a sua Coleção.')) run({ op: 'cancel', listingId: d.id }); },

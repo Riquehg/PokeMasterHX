@@ -196,6 +196,15 @@ export function addCards(tcg, list) {
   }
   return out;
 }
+/** Tira qty cópias de uma carta (Mercado). Devolve null se não tiver. */
+export function removeCards(tcg, set, n, qty = 1) {
+  const S = TCG_SETS[set]; if (!S) return null;
+  const i = S.cards.findIndex(c => c.n === n); if (i < 0) return null;
+  const c = decodeSet(tcg?.[set], S.cards.length);
+  if (c[i] < qty) return null;
+  c[i] -= qty;
+  return { ...(tcg || {}), [set]: encodeSet(c) };
+}
 export function setProgress(tcg, set) {
   const c = countsOf(tcg, set);
   return { have: c.filter(x => x > 0).length, total: c.length, copies: c.reduce((a, b) => a + b, 0) };

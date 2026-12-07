@@ -6,6 +6,7 @@ import { NATURE_NAMES, natureMult } from '../data/natures.js';
 import { MOVES, rollMoveIds } from '../data/moves.js';
 import { baseDefOfDex } from '../data/basedef.js';
 import { levelEvoTarget, variantAfter } from '../data/evolution.js';
+import { boostMult } from '../data/boost.js';
 
 export const MAX_LEVEL = 60;
 export const TEAM_SIZE = 6;
@@ -86,6 +87,7 @@ export function rollIvs(rng) {
 /** Status de uma instância (inclui natureza e HP extra de chefe de Raid). */
 export function statsOf(mon) {
   const st = computeStats(mon.sp, mon.lvl, mon.shiny, mon.nature, ivFull(mon));
+  if (mon.boost) { const k = boostMult(mon); st.maxHp = Math.round(st.maxHp * k); st.atk = Math.round(st.atk * k); st.def = Math.round(st.def * k); st.spe = Math.round(st.spe * k); } // ⚡ v75: Boost +1…+10
   if (mon.bonusHp) st.maxHp += mon.bonusHp;
   if (mon.tf && mon.shiny) st.atk = Math.round(st.atk * TRANSFORM_SHINY_ATK); // Ditto/Mew shiny transformado: cópia mais forte
   return st;

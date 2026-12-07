@@ -1,3 +1,4 @@
+import { boostOf, BOOST_PCT } from '../../shared/data/boost.js';
 import { genderOf, genderHtml } from '../../shared/data/gender.js';
 import { MUTATION_LABEL } from '../../shared/data/daycare.js';
 import { FIELD_SKILLS, speciesKnows } from '../../shared/data/fieldskills.js';
@@ -119,7 +120,7 @@ export function statCard(mon, { owner = null, act = '', index = '', extra = '', 
     ${v.shiny ? '<span class="pk-ribbon">★ Shiny +15%</span>' : ''}<span class="pk-tier t${sp.tier}">${TIER_TXT[sp.tier]}</span>${sp.mythical ? '<span class="pk-cat mythic" title="Mítico: não aparece solto, só em aparições raras, Raids e prêmios">🌟 Mítico</span>' : sp.ultra ? '<span class="pk-cat ultra">🌀 Ultra</span>' : ''}
     <div class="pk-art"><img src="${anim ? monAnim(mon) : monSprite(mon)}" alt="${esc(v.name)}" loading="lazy"></div>
     <div class="pk-nature" title="${esc(natureLabel(mon.nature))}">❖ ${esc(mon.nature || 'Sem natureza')}</div>
-    <div class="pk-name">${esc(v.name)}${genderHtml(genderOf(mon, getSpecies(mon.sp)))}${mon.gx ? '<span class="gx-chip" title="Fator Gigantamax">🔴</span>' : ''}${getSpecies(mon.sp)?.corrupt ? '<span class="cr-chip" title="Lendário corrompido (não existe shiny)">☠️</span>' : ''}${mon.nick ? `<span class="pk-sp">${esc(v.species)}</span>` : ''}</div>
+    <div class="pk-name">${esc(v.name)}${genderHtml(genderOf(mon, getSpecies(mon.sp)))}${mon.gx ? '<span class="gx-chip" title="Fator Gigantamax">🔴</span>' : ''}${boostOf(mon) ? `<span class="bst-tag b${boostOf(mon)}" title="⚡ Boost: +${BOOST_PCT[boostOf(mon)]}% em HP, ATQ, DEF e VEL">+${boostOf(mon)}</span>` : ''}${getSpecies(mon.sp)?.corrupt ? '<span class="cr-chip" title="Lendário corrompido (não existe shiny)">☠️</span>' : ''}${mon.nick ? `<span class="pk-sp">${esc(v.species)}</span>` : ''}</div>
     <div class="pk-lv">Nv. ${v.lvl}</div>
     <div class="pk-types">${v.types.map(t => `<span class="pk-type" style="background:${typeColor(t)}">${esc(typeLabel(t))}</span>`).join('')}</div>
     ${showHp && mon.hp !== undefined ? `<div class="pk-hpline">${hpBar(hp, v.maxHp)}<span>${hp}/${v.maxHp}</span></div>` : ''}

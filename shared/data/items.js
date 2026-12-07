@@ -33,7 +33,7 @@ export const ITEMS = {
   rare_candy:      { name: 'Rare Candy',      kind: 'candy', price: 900,  minTier: 4, image: 'rare_candy.png',      desc: 'Sobe 1 nível (pode evoluir). Dá para dar vários de uma vez. Os que sobrarem (menos os comprados na loja) vão para a Mochila da conta.' },
   evolution_stone: { name: 'Pedra Evolutiva', kind: 'stone', price: 0, minTier: 0, image: 'evolution_stone.png', desc: 'Raríssima: evolui na hora QUALQUER Pokémon que tenha evolução (até os que precisam de pedra ou item especial).' },
   legend_charm:    { name: 'Amuleto Lendário', kind: 'charm', price: 0, minTier: 0, emoji: '🏵️', desc: 'Vale 1 SEMANA: ative na 🎒 Mochila da conta (ou leve na partida — ativa sozinho quando você passa do limite). Enquanto estiver ativo, não há limite de lendários das casas Amarelas em nenhuma partida. Ativar outro soma +7 dias. Feito na 🔨 Oficina ou na Loja PB da Torre.' },
-  shiny_charm:     { name: 'Amuleto Shiny',   kind: 'charm', price: 0, minTier: 0, image: 'shiny_charm.png',     desc: 'Passivo: triplica a chance de encontrar shinies. Não acumula. Não é vendido nas cidades: vem de Raids lendárias e eventos raros (e fica na Mochila da conta).' },
+  shiny_charm:     { name: 'Amuleto Shiny',   kind: 'charm', price: 0, minTier: 0, image: 'shiny_charm.png',     desc: 'Passivo: triplica a chance de shiny (1 em 450 → 1 em 150) nos selvagens, Raids, Zona Safári e ovos da Creche. Basta ter na Mochila da conta — não precisa levar. Não acumula. Vem de Raids lendárias e eventos raros.' },
   tm:              { name: 'TM',              kind: 'tm', price: 0, minTier: 0, image: 'tm.png',                   desc: 'Ensina um golpe novo (no lugar do 2º ou do 3º) a um Pokémon (escolha entre os golpes dos tipos dele). Raro: Raids e eventos. Fica na Mochila da conta e pode ser vendido no Mercado.' },
 
   // --- Tabuleiro ---
@@ -123,14 +123,15 @@ ITEMS.poke_doll = { name: 'Poké Doll', kind: 'doll', price: 400, minTier: 1, im
 // 🎟️ v72: Passe de Raid — 1 Raid em Grupo extra no dia (além do passe grátis diário). Só na Mochila da conta.
 ITEMS.raid_pass = { name: 'Passe de Raid', kind: 'pass', price: 0, minTier: 0, image: 'raid_pass.png', emoji: '🎟️', desc: 'Entrada para mais uma 🐉 Raid em Grupo no dia (todo dia vem 1 passe grátis). Compre com ouro na tela da Raid ou com PB na 🗼 Torre. Raids do tabuleiro não gastam passe.' };
 ITEMS.gene_candy = { name: 'Doce Genético', kind: 'gene', price: 0, minTier: 0, emoji: '🧬', desc: 'Dê a um Pokémon da Coleção: sorteia de novo o potencial (IVs de HP, ATQ, DEF e VEL — cada um tenta 2 vezes e fica o melhor). Feito na 🍳 Cozinha (Construções da Fazenda) ou na 🔨 Oficina (Artesão), ou achado em eventos raros.' };
+ITEMS.boost_catalyst = { name: 'Catalisador de Boost', kind: 'catalyst', price: 0, minTier: 0, emoji: '🔮', image: 'boost_catalyst.png', desc: 'Use no ⚡ Boost de um Pokémon da Coleção: +10% de chance de dar certo do +6 ao +10 (até 3 por tentativa). É gasto mesmo se falhar. Feito na 🔨 Oficina (Artesão) ou na 🍳 Cozinha da Fazenda.' };
 export const GENE_ROLLS = 2; // cada IV: melhor de 2 sorteios (0–31) — pode subir ou cair
-export const KEEP_KINDS = ['ball', 'charm', 'tm', 'megastone', 'fragment', 'gear', 'meal', 'stone', 'ingredient', 'soup', 'gene', 'candy', 'doll', 'pass']; // 🍬 v66: Rare Candy vai para a Mochila
+export const KEEP_KINDS = ['ball', 'charm', 'tm', 'megastone', 'fragment', 'gear', 'meal', 'stone', 'ingredient', 'soup', 'gene', 'candy', 'doll', 'pass', 'catalyst']; // 🍬 v66: Rare Candy vai para a Mochila
 export const isKeepable = id => !!ITEMS[id] && KEEP_KINDS.includes(ITEMS[id].kind);
 export const BAG_MAX_PER_ITEM = 999; // v68: era 99
 /** Quanto de cada item dá para levar para uma partida (modo Coleção). */
 export function bringLimit(id) {
   const it = ITEMS[id];
-  if (!it || !isKeepable(id) || ['megastone', 'fragment', 'gear', 'ingredient', 'soup', 'candy', 'pass'].includes(it.kind)) return 0; // 🍬 Doce Raro é para a Coleção, não entra na partida
+  if (!it || !isKeepable(id) || ['megastone', 'fragment', 'gear', 'ingredient', 'soup', 'candy', 'pass', 'catalyst'].includes(it.kind)) return 0; // 🍬 Doce Raro é para a Coleção, não entra na partida
   if (id === 'master_ball') return 1;
   if (it.kind === 'charm') return 1;
   if (it.kind === 'meal') return 1;

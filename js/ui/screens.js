@@ -48,6 +48,8 @@ import { ITEMS as ALL_ITEMS, isKeepable } from '../../shared/data/items.js';
 import { openPvp } from './pvp.js';
 import { openInvitePicker } from './invites.js';
 import { openAlbum } from './tcg.js';
+import { openBoost, boostTag } from './boost.js';
+import { boostOf } from '../../shared/data/boost.js';
 import { TCG_SET_LIST, setProgress } from '../../shared/data/tcg.js';
 import { promptInstall, isStandalone } from './install.js';
 import { BADGES_TO_USE } from '../../shared/rules/helpers.js';
@@ -424,12 +426,12 @@ function collectionModal(profile, onChange) {
   };
   // 🗂️ v58: Coleção compacta (ícones) — o card completo abre ao tocar. Preferência salva no aparelho.
   let compact = (() => { try { return localStorage.getItem('pmhx_vault_view') !== 'cards'; } catch { return true; } })();
-  const actBtns = (m, bx, evoReady) => `<div class="row" style="justify-content:center;gap:4px;margin-top:4px">${bx && view === bx.id ? `<button class="btn sm" data-act="bx-out" data-uid="${esc(m.uid)}" title="Tirar da box">↩️</button>` : ''}<button class="btn sm" data-act="fav" data-uid="${esc(m.uid)}" title="Favorito">${m.fav ? '⭐' : '☆'}</button><button class="btn sm" data-act="farm" data-uid="${esc(m.uid)}" title="Mandar para a 🌾 Fazenda (ganha XP com o tempo)">🌾</button><button class="btn sm ${m.held ? 'purple' : ''} ${evoReady(m) ? 'green' : ''}" data-act="mstone" data-uid="${esc(m.uid)}" title="${evoReady(m) ? '✨ Pode evoluir (por nível ou com item da Mochila)! · ' : ''}🎒 Item segurado (Megapedra ou item de batalha): equipar / trocar / tirar">${evoReady(m) ? '✨' : megaBySpecies(m.sp).length ? '💎' : '🎒'}</button><button class="btn sm" data-act="nick" data-uid="${esc(m.uid)}" title="${profile?.stats?.nicknames ? 'Dar apelido' : 'Apelidos: libere na 💎 Loja'}">✏️</button><button class="btn sm red" data-act="rel" data-uid="${esc(m.uid)}" title="Soltar (o Professor paga 🪙 ${releaseGold(m)})">✕</button></div>` ;
+  const actBtns = (m, bx, evoReady) => `<div class="row" style="justify-content:center;gap:4px;margin-top:4px">${bx && view === bx.id ? `<button class="btn sm" data-act="bx-out" data-uid="${esc(m.uid)}" title="Tirar da box">↩️</button>` : ''}<button class="btn sm" data-act="fav" data-uid="${esc(m.uid)}" title="Favorito">${m.fav ? '⭐' : '☆'}</button><button class="btn sm" data-act="farm" data-uid="${esc(m.uid)}" title="Mandar para a 🌾 Fazenda (ganha XP com o tempo)">🌾</button><button class="btn sm ${m.held ? 'purple' : ''} ${evoReady(m) ? 'green' : ''}" data-act="mstone" data-uid="${esc(m.uid)}" title="${evoReady(m) ? '✨ Pode evoluir (por nível ou com item da Mochila)! · ' : ''}🎒 Item segurado (Megapedra ou item de batalha): equipar / trocar / tirar">${evoReady(m) ? '✨' : megaBySpecies(m.sp).length ? '💎' : '🎒'}</button><button class="btn sm ${boostOf(m) ? 'yellow' : ''}" data-act="boost" data-uid="${esc(m.uid)}" title="⚡ Boost +1…+10 (Pedras do tipo principal)">⚡${boostOf(m) ? '+' + boostOf(m) : ''}</button><button class="btn sm" data-act="nick" data-uid="${esc(m.uid)}" title="${profile?.stats?.nicknames ? 'Dar apelido' : 'Apelidos: libere na 💎 Loja'}">✏️</button><button class="btn sm red" data-act="rel" data-uid="${esc(m.uid)}" title="Soltar (o Professor paga 🪙 ${releaseGold(m)})">✕</button></div>` ;
   const miniTile = (m, evo) => { const sp = getSpecies(m.sp);
     return `<button class="vm-tile t${sp?.tier || 1} ${m.shiny ? 'shiny' : ''} ${sp?.legendary ? 'legend' : ''}" data-act="vm-open" data-uid="${esc(m.uid)}" title="${esc(m.nick || sp?.name || '')}">
       <img src="${monSprite(m)}" alt="" loading="lazy" decoding="async"><span class="vm-name">${esc(m.nick || sp?.name || '?')}</span><span class="vm-lv">Nv.${m.lvl}</span>
       <span class="vm-ty">${(sp?.types || []).map(t => `<i style="background:${typeColor(t)}" title="${esc(typeLabel(t))}">${typeIcon(t)}</i>`).join('')}</span>
-      <span class="vm-badges">${m.shiny ? '✨' : ''}${m.fav ? '⭐' : ''}${m.gx ? '🔴' : ''}${m.held ? '🎒' : ''}${evo ? '<b class="vm-evo">✨</b>' : ''}</span></button>`; };
+      ${boostTag(m)}<span class="vm-badges">${m.shiny ? '✨' : ''}${m.fav ? '⭐' : ''}${m.gx ? '🔴' : ''}${m.held ? '🎒' : ''}${evo ? '<b class="vm-evo">✨</b>' : ''}</span></button>`; };
   // 🕊️ v59: soltar vários de uma vez
   const relLocked = m => m.fav || (profile?.stats?.serie?.defense || []).includes(m.uid) || (profile?.stats?.farm?.slots || []).some(s => s?.uid === m.uid) || [profile?.stats?.farm?.daycare?.a, profile?.stats?.farm?.daycare?.b].includes(m.uid);
   const relGold = () => [...(picking?.sel || [])].reduce((a, u) => { const m = (profile?.vault || []).find(x => x.uid === u); return a + (m ? releaseGold(m) : 0); }, 0);
@@ -494,6 +496,7 @@ function collectionModal(profile, onChange) {
       try { profile = (await api('profile', { op: 'nickname', uid: d.uid, nick })).profile; redraw(); onChange(profile); toast(nick.trim() ? `✏️ Agora é ${nick.trim().slice(0, 12)}!` : 'Apelido removido.', 'good'); }
       catch (e) { toast(e.message, 'bad'); }
     },
+    boost: d => openBoost(profile, d.uid, p => { profile = p; redraw(); onChange(p); }), // ⚡ v75
     mstone: d => { // 💎 equipar a Megapedra direto no Pokémon
       const m = (profile.vault || []).find(x => x.uid === d.uid);
       if (!m) return;
