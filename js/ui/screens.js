@@ -47,6 +47,8 @@ import { openAccountBag, bringItemsPicker, bringSummary } from './bag.js';
 import { ITEMS as ALL_ITEMS, isKeepable } from '../../shared/data/items.js';
 import { openPvp } from './pvp.js';
 import { openInvitePicker } from './invites.js';
+import { openAlbum } from './tcg.js';
+import { TCG_SET_LIST, setProgress } from '../../shared/data/tcg.js';
 import { promptInstall, isStandalone } from './install.js';
 import { BADGES_TO_USE } from '../../shared/rules/helpers.js';
 import { eloOf } from '../../shared/data/elo.js';
@@ -110,7 +112,7 @@ export function loginScreen(root, { onDone, onLocal }) {
 
 // ================================================================ hub
 /** 🎮 v65: card de modo. Ícone = ui/mode_<id>.png (reserva: emoji); arte do botão inteiro = ui/btn_<id>.png (opcional). */
-const MODE_SPRITE = { solo: 'solo', online: 'online', teams: 'teams', war: 'war', braid: 'raid', duel: 'duel', series: 'series', cup: 'cup', tower: 'tower', guild: 'guild', safari: 'safari', farm: 'farm', 'new-local': 'offline' };
+const MODE_SPRITE = { solo: 'solo', online: 'online', teams: 'teams', war: 'war', braid: 'raid', duel: 'duel', series: 'series', cup: 'cup', tower: 'tower', guild: 'guild', safari: 'safari', farm: 'farm', album: 'album', 'new-local': 'offline' };
 function modeTile(act, color, emoji, name, desc, disabled, extra = '', rawIcon = false) {
   const id = MODE_SPRITE[act] || act;
   return `<button class="mode-tile ${color} ${extra}" data-act="${act}" ${disabled ? 'disabled' : ''}>${uiBanner(id)}<span class="mt-ic">${rawIcon ? spriteIconRaw(id, emoji) : uiIcon(`mode_${id}`, emoji)}</span><b>${name}</b><small>${desc}</small></button>`;
@@ -215,7 +217,8 @@ export async function hubScreen(root, ctx) {
         ${modeTile('guild', 't-indigo', '🛡️', 'Guildas', profile?.stats?.guild ? 'Sua guilda: veja os membros e o ranking da semana.' : 'Junte até 8 treinadores, somem pontos na semana e disputem o ranking.', !profile)}
         ${modeTile('safari', 't-teal', '🌿', 'Zona Safári', profile?.stats?.safari && !profile.stats.safari.over ? '👣 Passeio em andamento!' : 'Capture Pokémon raros pagando a entrada com ouro.', !profile)}
         ${modeTile('farm', 't-orange', '🌾', 'Fazenda', profile?.stats?.farm?.slots?.length ? `${profile.stats.farm.slots.length} Pokémon · Nv. ${profile.stats.farm.lvl || 1} · horta, construções e casa` : 'Solte seus Pokémon para treinar, plante na horta e monte sua casa.', !profile)}
-        ${modeTile('new-local', 't-gray', '📱', 'Offline', 'Mesmo aparelho, com amigos e/ou CPUs. Não salva na conta.', false)}
+        ${modeTile('album', 't-pink', '🃏', 'Álbum de Cartas', (() => { const t = profile?.stats?.tcg; const h = t ? TCG_SET_LIST.reduce((a, s) => a + setProgress(t, s.id).have, 0) : 0; const tot = TCG_SET_LIST.reduce((a, s) => a + s.cards.length, 0); return h ? `🃏 ${h}/${tot} cartas · abra pacotes com 💎 e ganhe no tabuleiro e nos prêmios` : 'Colecione cartas: pacotes com 💎, cartas que caem no tabuleiro e prêmios da Liga, Copa, Séries e Torre.'; })(), !profile)}
+        ${modeTile('new-local', 't-gray', '📱', 'Offline', 'Mesmo aparelho, com amigos e/ou CPUs. Não salva na conta.', false, 'full')}
       </div>
       <details class="hub-info"><summary>ℹ️ Como funcionam os modos de sala</summary>
         <div class="tiny muted">${Object.values(MODE_INFO).map(m => `${m.icon} <b>${m.name}</b>: ${m.desc}`).join('<br>')}<br>Todo modo de tabuleiro aceita Clássico, ⚔️ Battle Royale e 🏰 Conquista, e a opção ☠️ Hardcore.</div></details>
@@ -264,6 +267,7 @@ export async function hubScreen(root, ctx) {
     daily: () => openDaily(profile, p => rerender(p)),
     farm: () => openFarm({ onProfile: p => { profile = p; } }, profile),
     safari: () => openSafari(profile, p => { profile = p; }),
+    album: () => openAlbum(profile, p => { profile = p; }), // 🃏 v74
     tower: () => openTower(ctx, profile, p => { profile = p; }),
     install: () => promptInstall(),
     cup: async () => {

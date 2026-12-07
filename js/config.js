@@ -20,6 +20,11 @@ export function setSpritesUrl(url) {
 export function setGifsUrl(url) {
   if (url) CFG.gifs = url.endsWith('/') ? url : url + '/';
 }
+/** 🃏 v74: imagem de carta do Álbum (no mesmo GitHub Pages dos GIF): cards/<set>/<nnn>.webp e cards/<set>/t/<nnn>.webp. */
+export function cardUrl(set, n, thumb = false) {
+  const base = CFG.gifs || '/';
+  return `${base}cards/${set}/${thumb ? 't/' : ''}${String(n).padStart(3, '0')}.webp`;
+}
 const GIF_MISS = new Set(); // GIF que não existe (nesta sessão) → vai direto no PNG
 /**
  * 🎞️ v72: sprite ANIMADO (GIF) para os lugares grandes — arena da batalha, ficha, captura, casa.

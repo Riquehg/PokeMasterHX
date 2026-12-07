@@ -9,6 +9,7 @@ import { serieFinished } from './series.js';
 import { towerFinished } from './tower.js';
 import { skinFor, equippedCosmetic } from './shop.js';
 import { bad, notFound, publicMatch, eloDeltas, START_RATING, mutateProfile, leagueStats } from './core.js';
+import { addCards, prizeCard } from '../../shared/data/tcg.js';
 
 const isCpu = id => String(id).startsWith('cpu_');
 
@@ -321,11 +322,12 @@ export function cupPrize(cup) {
 async function payCup(db, cup, prize, cupName) {
   const name = id => cup.players.find(p => p.id === id)?.name || '?';
   if (prize.champion) await db.addDiamonds(cup.champion, prize.champion);
+  if (prize.champion && !prize.card) prize.card = prizeCard('cup'); // 🃏 v74: carta de prêmio (só com humanos suficientes)
   if (prize.runnerUp && cup.runnerUp) await db.addDiamonds(cup.runnerUp, prize.runnerUp);
   if (!isCpu(cup.champion)) {
     await mutateProfile(db, cup.champion, p => ({
       rating: (p.rating ?? START_RATING) + (prize.elo || 0),
-      stats: { ...(p.stats || {}), cups: ((p.stats || {}).cups || 0) + 1 }
+      stats: { ...(p.stats || {}), cups: ((p.stats || {}).cups || 0) + 1, ...(prize.card ? { tcg: addCards(p.stats?.tcg, [prize.card]) } : {}) }
     }));
   }
   if (db.insertFeed && !isCpu(cup.champion)) {

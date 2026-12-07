@@ -8,6 +8,7 @@ import { ITEMS, BAG_MAX_PER_ITEM } from '../../shared/data/items.js';
 import { TYPES } from '../../shared/rules/types.js';
 import { createRng, randomSeed } from '../../shared/rules/rng.js';
 import { mutateProfile, getOrCreateProfile, publicMatch, addToBag } from './core.js';
+import { addCards, prizeCard } from '../../shared/data/tcg.js';
 import { createDuelMatch } from './tournament.js';
 import { equippedCosmetic } from './shop.js';
 import { GUILD_POINTS, addGuildPts } from '../../shared/data/guilds.js';
@@ -152,8 +153,9 @@ export async function towerFinished(db, row) {
         let pb = Math.ceil(pbForWin(ds, o.boss) * DUO_PB_MULT);
         const cleared = tw.set.n >= TOWER_SET;
         if (cleared) pb += SET_CLEAR_BONUS;
-        result = { win, streak, pb, cleared, n: tw.set.n, boss: !!o.boss, duo: tw.set.duoName, partner: tw.set.duo };
-        return { stats: addGuildPts({ ...(prof.stats || {}), tower: { ...tw, pb: tw.pb + pb, duoStreak: streak, duoBest: Math.max(tw.duoBest || 0, streak), matchId: null, set: cleared ? null : { ...tw.set, n: tw.set.n + 1, wins: tw.set.wins + 1 } } }, GUILD_POINTS.tower) };
+        const card = cleared ? prizeCard('tower') : null; // 🃏 v74
+        result = { win, streak, pb, cleared, n: tw.set.n, boss: !!o.boss, duo: tw.set.duoName, partner: tw.set.duo, card };
+        return { stats: addGuildPts({ ...(prof.stats || {}), ...(card ? { tcg: addCards(prof.stats?.tcg, [card]) } : {}), tower: { ...tw, pb: tw.pb + pb, duoStreak: streak, duoBest: Math.max(tw.duoBest || 0, streak), matchId: null, set: cleared ? null : { ...tw.set, n: tw.set.n + 1, wins: tw.set.wins + 1 } } }, GUILD_POINTS.tower) };
       }
       result = { win, streak: ds, pb: 0, n: tw.set.n, ended: true, duo: tw.set.duoName };
       return { stats: { ...(prof.stats || {}), tower: { ...tw, duoBest: Math.max(tw.duoBest || 0, ds), duoStreak: 0, set: null, matchId: null } } };
@@ -163,8 +165,9 @@ export async function towerFinished(db, row) {
       let pb = pbForWin(tw.streak, o.boss);
       const cleared = tw.set.n >= TOWER_SET;
       if (cleared) pb += SET_CLEAR_BONUS;
-      result = { win, streak, pb, cleared, n: tw.set.n, boss: !!o.boss };
-      return { stats: addGuildPts({ ...(prof.stats || {}), tower: { ...tw, pb: tw.pb + pb, streak, best: Math.max(tw.best, streak), matchId: null, set: cleared ? null : { ...tw.set, n: tw.set.n + 1, wins: tw.set.wins + 1 } } }, GUILD_POINTS.tower) };
+      const card = cleared ? prizeCard('tower') : null; // 🃏 v74
+      result = { win, streak, pb, cleared, n: tw.set.n, boss: !!o.boss, card };
+      return { stats: addGuildPts({ ...(prof.stats || {}), ...(card ? { tcg: addCards(prof.stats?.tcg, [card]) } : {}), tower: { ...tw, pb: tw.pb + pb, streak, best: Math.max(tw.best, streak), matchId: null, set: cleared ? null : { ...tw.set, n: tw.set.n + 1, wins: tw.set.wins + 1 } } }, GUILD_POINTS.tower) };
     }
     result = { win, streak: tw.streak, pb: 0, n: tw.set.n, ended: true };
     return { stats: { ...(prof.stats || {}), tower: { ...tw, best: Math.max(tw.best, tw.streak), streak: 0, set: null, matchId: null } } };

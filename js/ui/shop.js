@@ -35,7 +35,8 @@ export async function openShop(profile, onChange, onClose, startTab = 'cosmetics
     const tabs = `<div class="spread" style="margin-bottom:10px"><div class="tabs" style="flex:1">
         <button class="btn sm ${tab === 'cosmetics' ? 'primary' : ''}" data-act="tab" data-t="cosmetics">🎨 Cosméticos</button>
         <button class="btn sm ${tab === 'buy' ? 'primary' : ''}" data-act="tab" data-t="buy">💖 Doar (ganhe 💎)</button>
-        <button class="btn sm ${tab === 'history' ? 'primary' : ''}" data-act="tab" data-t="history">🧾 Minhas doações</button></div>
+        <button class="btn sm ${tab === 'history' ? 'primary' : ''}" data-act="tab" data-t="history">🧾 Minhas doações</button>
+        <button class="btn sm" data-act="cards">🃏 Pacotes de cartas</button></div>
       <span class="chip gold" style="font-size:15px;margin-left:8px">💎 ${me.diamonds}</span></div>`;
     if (pix) return tabs + pixView();
     if (tab === 'buy') {
@@ -105,6 +106,7 @@ export async function openShop(profile, onChange, onClose, startTab = 'cosmetics
     buy: async d => { try { const r = await api('shop', { op: 'buy', itemId: d.id }); toast(r.message, 'good'); confetti(40); await load(); } catch (e) { toast(e.message, 'bad'); } },
     'vic-try': d => victoryFx(d.v, 1),
     'cfx-try': d => capFxDemo(d.v),
+    cards: async () => { const { openAlbum } = await import('./tcg.js'); openAlbum({ ...(profile || {}), diamonds: data?.me?.diamonds ?? profile?.diamonds }, p => { load(); }); }, // 🃏 v74
     equip: async d => { try { await api('shop', { op: 'equip', slot: d.kind, itemId: d.id || null }); await load(); } catch (e) { toast(e.message, 'bad'); } },
     pix: async d => { try { pix = await api('shop', { op: 'pix_create', packageId: d.id }); render(); watchPix(); } catch (e) { toast(e.message, 'bad'); } },
     copy: () => { const i = document.getElementById('pix-code'); i.select(); navigator.clipboard?.writeText(i.value); toast('Código Pix copiado!'); },

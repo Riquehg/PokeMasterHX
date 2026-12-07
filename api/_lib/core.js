@@ -25,6 +25,7 @@ import { GMAX } from '../../shared/data/gmax.js';
 import { defIvOf, MAX_LEVEL } from '../../shared/rules/monsters.js';
 import { isWinner } from '../../shared/rules/teams.js';
 import { FREE_BUDGETS, teamCost, freeBotTeam, FREE_REWARD, FREE_PB } from '../../shared/rules/free.js';
+import { TCG_SETS, TCG_PACK_PRICE, openPack, addCards, matchCardDrops } from '../../shared/data/tcg.js'; // 🃏 v74
 import { GUILD_POINTS, addGuildPts } from '../../shared/data/guilds.js';
 import { TITLE_BY_ID, unlockedTitles } from '../../shared/data/titles.js';
 import { bondLevel, bondGain, BOND_MAX, COMPANIONS } from '../../shared/data/companions.js';
@@ -335,6 +336,17 @@ export async function profileOp(db, user, body) {
       return { vault, stats: { ...(prof.stats || {}), bag } };
     });
     return { profile: await withCosmetic(db, prof) };
+  }
+  if (body.op === 'tcg_open') { // 🃏 v74: pacote de cartas (só coleção) com 💎
+    const set = TCG_SETS[body.set] ? body.set : 'drx';
+    const left = await db.addDiamonds(user.id, -TCG_PACK_PRICE);
+    if (left === null) bad(`Precisa de ${TCG_PACK_PRICE} 💎 para abrir um pacote.`);
+    const pull = openPack(set);
+    let prof;
+    try {
+      prof = await mutateProfile(db, user.id, cur => ({ stats: { ...(cur.stats || {}), tcg: addCards(cur.stats?.tcg, pull), tcgPacks: (cur.stats?.tcgPacks || 0) + 1 } }));
+    } catch (e) { await db.addDiamonds(user.id, TCG_PACK_PRICE); throw e; } // devolve os 💎
+    return { pull, tcg: prof.stats.tcg, diamonds: left }; // resposta pequena (poupa a cota)
   }
   if (body.op === 'raid_pass_buy') { // 🎟️ v72: comprar Passe de Raid com ouro da conta
     const cur0 = await getOrCreateProfile(db, user);
@@ -1361,6 +1373,9 @@ export async function recordResults(db, state, options = {}) {
     const keep = (p.hardcoreLost || p.left) ? {} : bagFromMatch(p);
     if (Object.keys(keep).length) (state.bagChanges ||= {})[p.id] = keep;
     let leagueReward = 0;
+    // 🃏 v74: cartas que caíram no tabuleiro (capturas, insígnias) + carta de prêmio de Campeão da Liga
+    const cards = (p.hardcoreLost || p.left) ? [] : matchCardDrops({ caught: p.caught || [], shiny: p.shinyCaught || [], badges: p.badges.length, champion: !!p.champion });
+    if (cards.length) (state.cardChanges ||= {})[p.id] = cards;
     // v59: tudo é calculado em cima do perfil MAIS NOVO dentro da gravação — nada de cópia antiga apagando
     // o que outra parte (Fazenda, Mochila, Liga...) salvou durante o fim da partida.
     const saved = await mutateProfile(db, p.id, cur => {
@@ -1395,6 +1410,7 @@ export async function recordResults(db, state, options = {}) {
       }
       if (state.options?.hardcore) st.hardcore = (st.hardcore || 0) + (p.hardcoreLost ? 0 : 1);
       st.bag = addToBag(st.bag, keep);
+      if (cards.length) st.tcg = addCards(st.tcg, cards);
       if (p.items?.mega_bracelet > 0 && !p.hardcoreLost) st.megaBracelet = true; // 🔗 Bracelete Mega (só cai em Mega Raid)
       if (p.items?.dynamax_band > 0 && !p.hardcoreLost) st.dynamaxBand = true; // 🔴 Pulseira Dynamax (só cai em Raid Gigantamax)
       if ((p.legendCharmUntil || 0) > (st.legendCharmUntil || 0)) st.legendCharmUntil = p.legendCharmUntil; // 🏵️ Amuleto ativado na partida

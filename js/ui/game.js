@@ -18,6 +18,7 @@ import * as M from './modals.js';
 import { renderTrades } from './trade.js';
 import { badgeStatus } from './board.js';
 import { badgeUrl, itemUrl } from '../config.js';
+import { cardStripHtml } from './tcg.js';
 import { missionsHtml, companionHtml, openCompanionPicker, companionImg, bondBadge } from './missions.js';
 import { COMPANIONS } from '../../shared/data/companions.js';
 import { renderRaid } from './raid.js';
@@ -699,7 +700,7 @@ export function mountGame(root, session, opts = {}) {
   }
 
   function renderGameOver(s) {
-    if (s.status === 'finished' && ui.overShown && !ui.leagueShown && (s.leagueChanges?.[vid()] || s.bondChanges?.[vid()] || s.bagChanges?.[vid()] || s.goldChanges?.[vid()] || s.pbChanges?.[vid()] || s.serieResult || s.towerResult) && document.getElementById('over')) {
+    if (s.status === 'finished' && ui.overShown && !ui.leagueShown && (s.leagueChanges?.[vid()] || s.bondChanges?.[vid()] || s.bagChanges?.[vid()] || s.goldChanges?.[vid()] || s.pbChanges?.[vid()] || s.cardChanges?.[vid()] || s.serieResult || s.towerResult) && document.getElementById('over')) {
       ui.leagueShown = true; closeModal('over'); showOver(s); return; // o resultado da Liga chega logo depois do fim
     }
     if (s.status !== 'finished' || ui.overShown) return;
@@ -732,6 +733,7 @@ export function mountGame(root, session, opts = {}) {
     if (!r) return '';
     return `<div class="lg-me" style="--ec:#b38bff;margin-top:8px"><span class="elo-big">🗼</span><div><div class="small muted">Torre de Batalha — duelo ${r.n}/7</div>
       <b>${r.win ? `Vitória! Sequência ${r.streak} · +${r.pb} PB${r.cleared ? ' (série completa! 🏆)' : ''}` : `Fim da sequência (${r.streak} vitórias)`}</b>
+      ${r.card ? `<div class="small">🃏 Carta de prêmio para o Álbum!${cardStripHtml([r.card])}</div>` : ''}
       <div class="tiny muted">${r.win ? (r.cleared ? 'Entre de novo para continuar a sequência.' : 'Abra a 🗼 Torre para o próximo duelo.') : 'Tente de novo — a sequência recomeça do zero.'}</div></div></div>`;
   }
 
@@ -750,7 +752,8 @@ export function mountGame(root, session, opts = {}) {
     const e = b ? Object.entries(b) : [];
     const g = s.goldChanges?.[session.viewerId()] || 0; // 🪙 v66
     const pb = s.pbChanges?.[session.viewerId()] || 0; // 🔓 v71
-    return (pb ? `<p class="small" style="margin-top:6px">🗼 PB da Torre (Sem Restrição): <b>+${pb}</b></p>` : '') + (g ? `<p class="small" style="margin-top:6px">🪙 Foram para o ouro da sua conta: <b>+${g}</b> <span class="tiny muted">(¼ do ouro que sobrou na partida + insígnias/vitória + o que você trouxe)</span></p>` : '')
+    const cards = s.cardChanges?.[session.viewerId()]; // 🃏 v74
+    return (cards?.length ? `<div class="small" style="margin-top:6px">🃏 Cartas para o seu Álbum: <b>${cards.length}</b>${cardStripHtml(cards)}</div>` : '') + (pb ? `<p class="small" style="margin-top:6px">🗼 PB da Torre (Sem Restrição): <b>+${pb}</b></p>` : '') + (g ? `<p class="small" style="margin-top:6px">🪙 Foram para o ouro da sua conta: <b>+${g}</b> <span class="tiny muted">(¼ do ouro que sobrou na partida + insígnias/vitória + o que você trouxe)</span></p>` : '')
       + (e.length ? `<p class="small" style="margin-top:6px">🎒 Foram para a sua Mochila da conta: <b>${e.map(([id, q]) => `${q}x ${esc(ITEMS[id]?.name || id)}`).join(', ')}</b></p>` : '');
   }
 

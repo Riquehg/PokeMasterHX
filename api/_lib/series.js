@@ -7,6 +7,7 @@ import { MYTHICAL, SPECIES } from '../../shared/data/pokemon.js';
 import { createMon } from '../../shared/rules/monsters.js';
 import { createRng, randomSeed } from '../../shared/rules/rng.js';
 import { bad, notFound, publicMatch, mutateProfile, getOrCreateProfile, addToBag } from './core.js';
+import { addCards, prizeCard } from '../../shared/data/tcg.js';
 import { createDuelMatch } from './tournament.js';
 import { getShop, equippedSkin, equippedCosmetic } from './shop.js';
 
@@ -63,6 +64,8 @@ async function closeSeason(db, season, now = new Date()) {
   await db.setConfig('serie_history', hist);
   for (const p of result.podium) {
     try { if (db.walletAdd) await db.walletAdd(p.id, p.prize, 0); } catch (e) { console.error('[serie prize]', e.message); }
+    p.card = prizeCard(p.pos === 1 ? 'serie1' : 'serie'); // 🃏 v74: carta de prêmio para o pódio
+    try { await mutateProfile(db, p.id, prof => ({ stats: { ...(prof.stats || {}), tcg: addCards(prof.stats?.tcg, [p.card]) } })); } catch (e) { console.error('[serie card]', e.message); }
     if (p.pos <= 2) { // 🏆 troféu + item especial da série
       p.items = SERIE_ITEMS[p.div][p.pos - 1];
       const trophy = { season, seasonName: seasonName(season), div: p.div, pos: p.pos, at: now.toISOString() };

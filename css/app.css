@@ -1445,6 +1445,7 @@ body.in-game .soc-panel { height: min(520px, calc(100dvh - 80px)); }
 .t-green { --t1: #2fae63; --t2: #145a32; } .t-blue { --t1: #3d7fe0; --t2: #1a3a73; } .t-red { --t1: #d9434b; --t2: #6e1c22; }
 .t-gold { --t1: #e0a43a; --t2: #6e4a12; } .t-gray { --t1: #5d5246; --t2: #2a231c; }
 .t-purple { --t1: #8a5ad8; --t2: #36195f; } .t-teal { --t1: #2aa39a; --t2: #0f4a45; } .t-orange { --t1: #e3793a; --t2: #6b2c0c; }
+.t-pink { --t1: #d8509a; --t2: #5a1440; }
 .mode-tile .mt-logo { width: 34px; height: 34px; object-fit: contain; display: block; }
 .hub-info { font-size: 13px; padding: 6px 10px; border-radius: 10px; background: rgba(255,255,255,.03); }
 .hub-info summary { cursor: pointer; color: #cdbb9f; }
@@ -2816,3 +2817,121 @@ html.lite .feed-banner.shiny-legend, html.lite #pvp-chip .pc-ic { animation: non
 .inv-pick .inv-av { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
 .inv-pick .inv-ck { font-size: 18px; margin-left: 6px; }
 #duel-calls .feed-banner.invite { border-color: #4fc3f7; background: linear-gradient(90deg, #0f2433, #10141c); box-shadow: 0 10px 30px rgba(0,0,0,.7), 0 0 24px rgba(79,195,247,.4); }
+
+/* ================================================ v74 — arena: cada caixa junto do seu Pokémon + perspectiva
+   O adversário fica longe (em cima à direita, menor) com a caixa logo embaixo dele; o seu Pokémon fica perto
+   (embaixo à esquerda, maior) com a caixa logo em cima dele. */
+.hpbox.foe { left: auto; top: auto; right: 4%; bottom: 8%; }
+.hpbox.me { right: auto; bottom: auto; left: 4%; top: 6%; }
+@supports (container-type: size) {
+  .arena .hpbox.foe { left: auto; top: auto; right: 2.5cqw; bottom: 3cqh; }
+  .arena .hpbox.me { right: auto; bottom: auto; left: 2.5cqw; top: 3cqh; }
+  .arena .mon-sprite.foe { right: 6cqw; top: 5cqh; width: min(33cqw, 42cqh); height: min(33cqw, 42cqh); }
+  .arena .platform.foe { right: 2cqw; top: calc(5cqh + min(33cqw, 42cqh) * .72); width: min(41cqw, 52cqh); height: 11cqh; }
+  .arena .mon-sprite.me { left: 2cqw; bottom: 1cqh; width: min(50cqw, 66cqh); height: min(50cqw, 66cqh); }
+  .arena .platform.me { left: 0; bottom: 0; width: min(58cqw, 80cqh); height: 17cqh; }
+  .arena .mon-sprite.foe.gmax { right: 3cqw; top: 1cqh; width: min(40cqw, 54cqh); height: min(40cqw, 54cqh); }
+  .arena .mon-sprite.me.gmax { left: 0; bottom: 0; width: min(54cqw, 78cqh); height: min(54cqw, 78cqh); }
+  .arena .mon-sprite.foe.raid-boss { right: 3cqw; top: 1cqh; width: min(40cqw, 56cqh); height: min(40cqw, 56cqh); }
+  .arena .hpbox.me { max-width: 44cqw; }
+}
+
+/* ================================================ v74 — 🃏 Álbum de Cartas */
+.tcg-top { display: flex; align-items: center; gap: 8px; justify-content: space-between; margin-bottom: 8px; }
+.tcg-sets { display: flex; gap: 6px; overflow-x: auto; }
+.tcg-head { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: 12px; background: linear-gradient(135deg, rgba(120,70,200,.25), rgba(0,0,0,.25)); border: 1px solid rgba(255,255,255,.1); }
+.tcg-head .btn.primary { line-height: 1.15; }
+.tcg-bar { height: 8px; border-radius: 99px; background: rgba(255,255,255,.12); overflow: hidden; margin: 5px 0 2px; }
+.tcg-bar i { display: block; height: 100%; background: linear-gradient(90deg, #6cf, #b38bff, #ffd34d); }
+.tcg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; max-height: 60vh; overflow-y: auto; padding: 2px; content-visibility: auto; }
+@media (min-width: 900px) { .tcg-grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); } }
+.tcg-slot { position: relative; aspect-ratio: 734 / 1024; border-radius: 7px; padding: 0; border: 0; background: none; cursor: pointer; }
+.tcg-slot.miss { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: default; background: repeating-linear-gradient(135deg, rgba(255,255,255,.04) 0 6px, rgba(255,255,255,.02) 6px 12px); border: 2px dashed rgba(255,255,255,.14); color: rgba(255,255,255,.45); text-align: center; padding: 4px; }
+.tcg-slot.miss .tcg-num { font-weight: 900; font-size: 15px; }
+.tcg-slot.miss .tcg-nm { font-size: 10px; line-height: 1.1; }
+.tcg-slot.miss .tcg-rr { font-size: 10px; opacity: .8; }
+.tcg-qty { position: absolute; right: 3px; bottom: 3px; z-index: 3; background: #000c; color: #fff; font-weight: 900; font-size: 11px; padding: 0 5px; border-radius: 6px; }
+.tcg-r.r-H, .tcg-rr.r-H { color: #8fd3ff; } .tcg-r.r-EX, .tcg-rr.r-EX { color: #ff9ccf; } .tcg-r.r-UR, .tcg-rr.r-UR { color: #c9a6ff; } .tcg-r.r-SR, .tcg-rr.r-SR { color: #ffd34d; }
+
+/* a carta + camadas de brilho */
+.tcg-card { --mx: 50%; --my: 50%; --rx: 0deg; --ry: 0deg; --pos: 50% 50%; position: relative; width: 100%; aspect-ratio: 734 / 1024; border-radius: 4.6% / 3.3%; overflow: hidden; background: #222; box-shadow: 0 4px 12px rgba(0,0,0,.45); transform: perspective(900px) rotateY(var(--rx)) rotateX(var(--ry)); transition: transform .25s ease; isolation: isolate; touch-action: none; }
+.tcg-card.thumb { touch-action: auto; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+.tcg-card.touching { transition: transform .05s linear; }
+.tcg-card img { width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; -webkit-user-drag: none; }
+.tcg-fallback { display: none; }
+.tcg-card.noimg img { display: none; }
+.tcg-card.noimg .tcg-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 6px; background: linear-gradient(160deg, #ffe680, #d9a93a); color: #3a2a10; font-size: 11px; }
+.tcg-shine, .tcg-glare { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+/* Holo / EX: só a janela da arte brilha (como na carta de verdade) */
+.tcg-card.h-holo .tcg-shine, .tcg-card.h-ex .tcg-shine { inset: 11% 8% 47% 8%; }
+.tcg-card.h-ex .tcg-shine { inset: 9% 6% 42% 6%; }
+.tcg-shine { mix-blend-mode: color-dodge; opacity: .55;
+  background: repeating-linear-gradient(110deg, #ff008400 0%, #ff00845c 6%, #fca4005c 12%, #ffff005c 18%, #00ff8a5c 24%, #00cfff5c 30%, #cc4cfa5c 36%, #ff008400 42%);
+  background-size: 300% 300%; background-position: var(--pos); }
+.tcg-glare { mix-blend-mode: overlay; opacity: 0; background: radial-gradient(circle at var(--mx) var(--my), #ffffffcc 0%, #ffffff40 22%, transparent 55%); transition: opacity .2s; }
+.tcg-card.touching .tcg-glare { opacity: .9; }
+/* Full Art: a carta inteira com textura de linhas + arco-íris */
+.tcg-card.h-full .tcg-shine { opacity: .5;
+  background: repeating-linear-gradient(0deg, #ffffff10 0 2px, transparent 2px 5px), repeating-linear-gradient(115deg, #ff008400 0%, #ff00846b 7%, #ffe0006b 14%, #00ff8a6b 21%, #00cfff6b 28%, #cc4cfa6b 35%, #ff008400 42%);
+  background-size: 100% 100%, 300% 300%; background-position: 0 0, var(--pos); }
+/* Secreta: dourada com faíscas */
+.tcg-card.h-secret .tcg-shine { mix-blend-mode: overlay; opacity: .75;
+  background: radial-gradient(circle at 20% 30%, #fff 0 1px, transparent 2px), radial-gradient(circle at 70% 60%, #fff 0 1px, transparent 2px), radial-gradient(circle at 40% 80%, #fff 0 1px, transparent 2px),
+    repeating-linear-gradient(120deg, #ffd34d00 0%, #ffd34d99 8%, #fff4c299 14%, #ffb30099 20%, #ffd34d00 30%);
+  background-size: 60px 60px, 80px 80px, 70px 70px, 300% 300%; background-position: 0 0, 0 0, 0 0, var(--pos); }
+.tcg-card.h-secret { box-shadow: 0 0 14px rgba(255,211,77,.55), 0 4px 12px rgba(0,0,0,.45); }
+.tcg-card.h-full { box-shadow: 0 0 12px rgba(201,166,255,.5), 0 4px 12px rgba(0,0,0,.45); }
+/* parado: o brilho passa sozinho (só nas grandes e nas Full Art/Secretas pequenas) */
+.tcg-card.holo:not(.thumb):not(.touching) .tcg-shine, .tcg-card.thumb.h-full .tcg-shine, .tcg-card.thumb.h-secret .tcg-shine { animation: tcgSheen 5s ease-in-out infinite alternate; }
+.tcg-card.thumb.h-holo .tcg-shine, .tcg-card.thumb.h-ex .tcg-shine { opacity: .3; }
+@keyframes tcgSheen { from { background-position: 0 0, 0 0, 0 0, 0% 0%; } to { background-position: 0 0, 0 0, 0 0, 100% 100%; } }
+html.lite .tcg-card .tcg-shine { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .tcg-card .tcg-shine { animation: none !important; } }
+
+/* detalhe */
+.tcg-detail { display: grid; grid-template-columns: minmax(220px, 340px) 1fr; gap: 16px; align-items: center; }
+.tcg-stage { perspective: 1000px; padding: 6px; }
+@media (max-width: 620px) { .tcg-detail { grid-template-columns: 1fr; } .tcg-stage { max-width: 290px; margin: 0 auto; } }
+
+/* resultado da partida / prêmios */
+.tcg-strip { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.tcg-strip-i { width: 64px; }
+
+/* abrir pacote */
+.tcg-pack-modal { background: radial-gradient(circle at 50% 30%, #2b1d4a, #0c0a14 70%); }
+.tcg-pack-stage { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 0; }
+.tcg-pack { position: relative; width: min(220px, 60vw); aspect-ratio: 5 / 8; border: 0; padding: 0; cursor: pointer; background: none; animation: packWobble 1.6s ease-in-out infinite; }
+.tcg-pack .tp-body, .tcg-pack .tp-top { position: absolute; left: 0; right: 0; border-radius: 10px; background: linear-gradient(135deg, #3b1d7a, #7a2fbf 35%, #e0539c 60%, #ffb347 85%, #3b1d7a); box-shadow: inset 0 0 0 3px rgba(255,255,255,.25), 0 12px 30px rgba(0,0,0,.6); }
+.tcg-pack .tp-top { top: 0; height: 14%; border-radius: 10px 10px 2px 2px; background-image: repeating-linear-gradient(90deg, #ffffff30 0 6px, transparent 6px 12px), linear-gradient(135deg, #3b1d7a, #7a2fbf); z-index: 2; transition: transform .6s cubic-bezier(.3,.7,.4,1.3), opacity .6s; }
+.tcg-pack .tp-body { top: 12%; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #fff; text-shadow: 0 2px 6px #000; overflow: hidden; }
+.tcg-pack .tp-body::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, #ffffff55 45%, transparent 60%); background-size: 250% 100%; animation: packFoil 2.4s linear infinite; }
+.tcg-pack .tp-emoji { font-size: 64px; filter: drop-shadow(0 4px 8px #000a); }
+.tcg-pack b { font-size: 18px; } .tcg-pack small { font-size: 11px; opacity: .9; }
+.tcg-pack.torn { animation: packTear .7s ease forwards; }
+.tcg-pack.torn .tp-top { transform: translate(60px, -80px) rotate(28deg); opacity: 0; }
+@keyframes packWobble { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg) translateY(-4px); } }
+@keyframes packFoil { from { background-position: 150% 0; } to { background-position: -100% 0; } }
+@keyframes packTear { 30% { transform: scale(1.06); } 100% { transform: scale(.85) translateY(30px); opacity: 0; } }
+
+.tcg-reveal { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.tcg-left { font-size: 12px; color: #fff9; }
+.tcg-flip { position: relative; width: min(260px, 68vw); aspect-ratio: 734 / 1024; border: 0; padding: 0; background: none; cursor: pointer; perspective: 1200px; }
+.tcg-flip > .tcg-back, .tcg-flip > .tcg-card { position: absolute; inset: 0; backface-visibility: hidden; transition: transform .55s cubic-bezier(.3,.7,.3,1); }
+.tcg-flip > .tcg-card { transform: perspective(1200px) rotateY(180deg); }
+.tcg-flip.open > .tcg-card { transform: perspective(1200px) rotateY(var(--rx)) rotateX(var(--ry)); }
+.tcg-flip.open > .tcg-back { transform: perspective(1200px) rotateY(-180deg); }
+.tcg-back { border-radius: 4.6% / 3.3%; background: radial-gradient(circle at 50% 50%, #fff 0 9%, #222 9% 11%, transparent 11%), linear-gradient(180deg, #d33 0 49%, #222 49% 51%, #f4f4f4 51%); box-shadow: inset 0 0 0 8px #1d3f8f, inset 0 0 0 11px #6cf, 0 8px 24px rgba(0,0,0,.6); }
+.tcg-flip.rare.open::before { content: ''; position: absolute; inset: -18%; z-index: -1; border-radius: 50%; background: radial-gradient(circle, var(--glow, #8fd3ff) 0%, transparent 65%); animation: rareGlow 1.6s ease-in-out infinite; }
+.tcg-flip.r-H { --glow: #8fd3ffaa; } .tcg-flip.r-EX { --glow: #ff9ccfbb; } .tcg-flip.r-UR { --glow: #c9a6ffdd; } .tcg-flip.r-SR { --glow: #ffd34dee; }
+@keyframes rareGlow { 50% { transform: scale(1.12); opacity: .7; } }
+.tcg-new { position: absolute; top: -8px; right: -8px; z-index: 5; background: #ff3d6e; color: #fff; font-weight: 900; font-size: 13px; padding: 2px 8px; border-radius: 8px; box-shadow: 0 2px 8px #0008; transform: rotate(8deg); }
+.tcg-new.sm { font-size: 9px; padding: 1px 5px; top: -4px; right: -4px; }
+.tcg-sum { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.tcg-sum-i { position: relative; }
+@media (max-width: 480px) { .tcg-sum { grid-template-columns: repeat(4, 1fr); } }
+html.lite .tcg-pack, html.lite .tcg-pack .tp-body::after, html.lite .tcg-flip.rare.open::before { animation: none !important; }
+/* v74: com o 🃏 Álbum o menu tem 14 cards — o Offline vira uma faixa no fim (no PC) */
+@media (min-width: 901px) {
+  .mode-tiles > .mode-tile.full { grid-column: 1 / -1; min-height: 0; display: grid; grid-template-columns: auto auto 1fr; align-items: center; column-gap: 12px; padding-top: 10px; padding-bottom: 10px; }
+  .mode-tiles > .mode-tile.full .mt-ic { margin: 0; }
+}
