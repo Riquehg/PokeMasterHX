@@ -1,0 +1,27 @@
+# Render (render.com) — plano grátis. Conecte o repositório do GitHub e o Render lê este arquivo.
+# As chaves (SUPABASE_*, CRON_SECRET, GIFS_URL, MP_*) você preenche no painel do Render, em Environment.
+services:
+  - type: web
+    name: pokemasterhx
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: GIFS_URL
+        sync: false
+      - key: CRON_SECRET
+        sync: false
+      - key: PUBLIC_URL
+        sync: false

@@ -183,6 +183,7 @@ Jogo de tabuleiro Pokémon para o navegador, com **multiplayer online de verdade
 - **v73** — 📦 Quem leva time da Coleção não ganha inicial novo (se ninguém do time obedecer sem insígnias, o que exige menos obedece na partida). 🌾 Fazenda com GIF (no campo, no painel e na creche). 📨 **Convites** com aviso no canto (estilo Duelo PVP): na sala (Online, Duplas/Trios, Guerra, Raid em Grupo, Duelo, Copa), na guilda e no Duelo PVP (desafio direto a um amigo). Só para amigos ou membros da guilda; o convidado entra sem PIN; aceitar leva direto para o lugar. Anti-spam: mesma pessoa 1 vez por minuto, até 12 convites a cada 10 min, aviso vale 5 min, no máximo 3 na tela e 🔕 silenciar por 30 min. 🐾 Safari muda os Pokémon todo dia (por zona/tipo, sem iniciais, lendários e paradoxos) e evita repetir os últimos encontros.
 - **v74** — 🃏 **Álbum de Cartas**: coleções do TCG (1ª: Dragons Exalted, 128 cartas com as raridades reais). Pacote 15 💎 (6 comuns, 3 incomuns, 1 rara/Holo/EX/Full Art) com animação de rasgar e virar as cartas; brilho holo que segue o dedo (Holo e EX na arte, Full Art na carta inteira, Secreta dourada). Cartas no tabuleiro (capturas, insígnias, até 3 por partida) e prêmios (Campeão da Liga, Copa, Torre, pódio das Séries — Secretas só como prêmio). Imagens no GitHub Pages (`cards/<coleção>/` e `cards/<coleção>/t/`, em WebP). ⚔️ Batalha: caixa de vida junto do seu Pokémon e o seu Pokémon maior (perspectiva).
 - **v75** — ⚡ **Boost** +1…+10 na Coleção (Pedras do tipo principal + ouro; seguro até +5; +6…+10 com chance, +8 em diante cai 1 nível se falhar; 🔮 Catalisador da Fazenda +10%/cada, até 3); bônus até +25% em HP/ATQ/DEF/VEL. 🃏 Cartas no Mercado. ✨ Amuleto Shiny passivo (basta ter na Mochila; vale também no Safári e nos ovos) com selo na partida. 📱 Celular deitado: caixas da batalha ao lado do Pokémon. Tipos duplos conferidos (multiplicam como nos jogos).
+- **v75b** — 🚀 `server.mjs` + `render.yaml`: o jogo roda fora da Vercel (Render grátis), sem cold start por função e sem limite mensal de CPU.
 ## 3. Publicar (passo a passo, só pelo navegador)
 
 ### 3.1 Supabase
@@ -246,6 +247,14 @@ SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/migrate-accounts.mjs
 Depois disso, **apague a coluna `password`** (ou a tabela `accounts`).
 
 > A Vercel no plano grátis aceita até 12 funções `/api`; o projeto agora usa **12** (o limite). Uma função nova vai exigir juntar duas.
+
+## 3b. Publicar no Render (grátis, sem limite de CPU) — alternativa à Vercel
+O mesmo projeto roda como um servidor Node só (`server.mjs`): site + as 12 rotas `/api`, sempre com o Supabase.
+1. Crie conta em render.com (entre com o GitHub) → **New → Blueprint** → escolha o repositório. O Render lê o `render.yaml`.
+2. Em **Environment**, preencha as mesmas variáveis da Vercel: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `GIFS_URL`, `CRON_SECRET`, `PUBLIC_URL` (o endereço novo, ex.: `https://pokemasterhx.onrender.com`) e, se usar, `MP_ACCESS_TOKEN`/`MP_WEBHOOK_SECRET`.
+3. No Supabase → Authentication → URL Configuration: troque o **Site URL** e adicione o endereço novo em **Redirect URLs**.
+4. Mercado Pago (se usar): a notificação vai para `<endereço novo>/api/mp-webhook`.
+- Plano grátis do Render: o servidor dorme depois de 15 min sem ninguém e leva ~1 min para acordar no primeiro acesso. O fechamento das Séries roda sozinho nos dias 1–3 do mês quando o servidor está acordado.
 
 ## 4. Rodar e testar no computador (opcional)
 ```bash
