@@ -8,6 +8,35 @@ import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
+// 🔁 v75c — conexão com o Supabase mais firme.
+// Num servidor que fica sempre ligado (Render), o Node reaproveita conexões abertas com o Supabase. Quando o
+// Supabase fecha uma conexão parada, a próxima requisição nela falha com "fetch failed" (ECONNRESET / "other side
+// closed") — na Vercel isso não aparecia porque cada função vivia pouco. Aqui toda chamada que falhar POR REDE
+// (antes de o Supabase responder) é repetida até 2 vezes, em outra conexão. Erros com resposta (400, 409…) não repetem.
+const RETRY_CODES = new Set(['ECONNRESET', 'ECONNREFUSED', 'EPIPE', 'ETIMEDOUT', 'EAI_AGAIN', 'ENOTFOUND', 'ENETUNREACH', 'EHOSTUNREACH',
+  'UND_ERR_SOCKET', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_CLOSED', 'UND_ERR_HEADERS_TIMEOUT']);
+const baseFetch = globalThis.fetch;
+let netFails = 0, netRetries = 0;
+globalThis.fetch = async function fetchWithRetry(input, init) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await baseFetch(input, init);
+    } catch (e) {
+      const code = e?.cause?.code || e?.code || '';
+      const network = e?.name === 'TypeError' && /fetch failed/i.test(e.message || '');
+      const aborted = e?.name === 'AbortError' || init?.signal?.aborted;
+      if (aborted || !network || attempt >= 2 || (code && !RETRY_CODES.has(code))) {
+        netFails++;
+        console.error('[fetch] falhou', code || e?.cause?.message || e.message, String(input?.url || input).replace(/\?.*$/, '').slice(0, 90));
+        throw e;
+      }
+      netRetries++;
+      await new Promise(r => setTimeout(r, 150 * (attempt + 1)));
+    }
+  }
+};
+setInterval(() => { if (netFails || netRetries) { console.log(`[fetch] última hora: ${netRetries} repetições, ${netFails} falhas`); netFails = netRetries = 0; } }, 60 * 60_000).unref();
+
 const root = fileURLToPath(new URL('.', import.meta.url));
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
