@@ -15,12 +15,17 @@ import { gzipSync } from 'node:zlib';
 // (antes de o Supabase responder) é repetida até 2 vezes, em outra conexão. Erros com resposta (400, 409…) não repetem.
 const RETRY_CODES = new Set(['ECONNRESET', 'ECONNREFUSED', 'EPIPE', 'ETIMEDOUT', 'EAI_AGAIN', 'ENOTFOUND', 'ENETUNREACH', 'EHOSTUNREACH',
   'UND_ERR_SOCKET', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_CLOSED', 'UND_ERR_HEADERS_TIMEOUT']);
+const ORIGIN_DOWN = new Set([521, 522, 523, 525, 526]); // erros do Cloudflare em que o pedido não chegou ao Supabase
 const baseFetch = globalThis.fetch;
 let netFails = 0, netRetries = 0;
 globalThis.fetch = async function fetchWithRetry(input, init) {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await baseFetch(input, init);
+      const r = await baseFetch(input, init);
+      // Cloudflare (na frente do Supabase) sem conseguir chegar no servidor dele: o pedido nem chegou → pode repetir
+      if (ORIGIN_DOWN.has(r.status) && attempt < 2) { netRetries++; try { await r.body?.cancel(); } catch {} await new Promise(ok => setTimeout(ok, 300 * (attempt + 1))); continue; }
+      if (ORIGIN_DOWN.has(r.status)) { netFails++; console.error('[fetch] Supabase fora do ar (HTTP ' + r.status + ')', String(input?.url || input).replace(/\?.*$/, '').slice(0, 90)); }
+      return r;
     } catch (e) {
       const code = e?.cause?.code || e?.code || '';
       const network = e?.name === 'TypeError' && /fetch failed/i.test(e.message || '');
